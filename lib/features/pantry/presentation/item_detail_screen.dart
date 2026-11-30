@@ -38,9 +38,16 @@ class ItemDetailScreen extends ConsumerWidget {
           PopupMenuButton<String>(
             iconColor: CornucopiaColors.canvas,
             onSelected: (v) async {
-              if (v == 'delete') await _confirmDelete(context, ref, item);
+              if (v == 'edit') {
+                await showEditItemSheet(context, item);
+              } else if (v == 'delete') {
+                await _confirmDelete(context, ref, item);
+              }
             },
-            itemBuilder: (_) => const [PopupMenuItem(value: 'delete', child: Text('Delete item'))],
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'edit', child: Text('Edit item')),
+              PopupMenuItem(value: 'delete', child: Text('Delete item')),
+            ],
           ),
       ],
       child: item == null

@@ -70,6 +70,22 @@ void main() {
     expect(find.text('Best Price'), findsOneWidget);
   });
 
+  testWidgets('edit item sheet renames and recategorises', (tester) async {
+    final rice = await (db.select(db.items)..where((i) => i.name.equals('Arborio Rice'))).getSingle();
+    await pumpApp(tester, '/pantry/item/${rice.id}');
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await settle(tester);
+    await tester.tap(find.text('Edit item'));
+    await settle(tester);
+    await tester.enterText(find.widgetWithText(TextFormField, 'Name'), 'Carnaroli Rice');
+    await tester.tap(find.text('Save changes'));
+    await settle(tester);
+    final updated = await (db.select(db.items)..where((i) => i.id.equals(rice.id))).getSingle();
+    expect(updated.name, 'Carnaroli Rice');
+    expect(updated.baseUnit, BaseUnit.g);
+    expect(find.text('Carnaroli Rice'), findsWidgets);
+  });
+
   testWidgets('recipes ranked with match pill and add-missing', (tester) async {
     await pumpApp(tester, '/recipes');
     expect(find.text('Creamy Mushroom Risotto'), findsOneWidget);

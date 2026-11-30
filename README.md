@@ -57,10 +57,11 @@ widget tree). Requires Dart 3.9+.
 ## iOS note: ML Kit resources
 
 `google_mlkit_text_recognition` uses Swift Package Manager on iOS, which cannot bundle ML Kit's model
-files automatically. Download `LatinOCRResources.bundle` from the
-[`d-date/google-mlkit-swiftpm` 9.0.3 release](https://github.com/d-date/google-mlkit-swiftpm/releases/tag/9.0.3)
-and add it to the Runner target under **Build Phases → Copy Bundle Resources**. Receipt OCR will not
-work on iOS until this is done. (Android needs no extra step.)
+files itself. This repo already includes `ios/Runner/LatinOCRResources.bundle` (from the
+[`d-date/google-mlkit-swiftpm` 9.0.3 release](https://github.com/d-date/google-mlkit-swiftpm/releases/tag/9.0.3),
+SHA-256 of the zip `c790283599f67708c06fd93de61d96823ce2ad984ad00bfda5922afda0861758`), copied in the
+Runner target's Resources phase, plus the required `-ObjC -all_load` linker flags. If you upgrade the
+plugin, replace the bundle with the matching release.
 
 ## Data portability
 

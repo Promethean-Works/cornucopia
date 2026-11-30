@@ -1,8 +1,10 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/providers.dart';
+import '../../../core/theme/cornucopia_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/common.dart';
 
@@ -130,6 +132,7 @@ class _ItemFormSheetState extends ConsumerState<ItemFormSheet> {
                 Expanded(
                   child: DropdownButtonFormField<String>(
                     initialValue: _section,
+                    isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Section'),
                     items: [for (final s in pantrySections) DropdownMenuItem(value: s, child: Text(s))],
                     onChanged: (v) => setState(() => _section = v!),
@@ -241,3 +244,125 @@ class _ItemFormSheetState extends ConsumerState<ItemFormSheet> {
 /// Plain number for a text field: `750`, `0.5`.
 String formatQtyNumber(double v) =>
     (v - v.roundToDouble()).abs() < 1e-9 ? v.round().toString() : v.toString();
+
+
+/// Bottom sheet to edit an existing item's details. The base unit is fixed
+/// because stock, prices and recipes are all stored in it.
+Future<void> showEditItemSheet(BuildContext context, Item item) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => EditItemSheet(item: item),
+    );
+
+class EditItemSheet extends ConsumerStatefulWidget {
+  const EditItemSheet({super.key, required this.item});
+  final Item item;
+
+  @override
+  ConsumerState<EditItemSheet> createState() => _EditItemSheetState();
+}
+
+class _EditItemSheetState extends ConsumerState<EditItemSheet> {
+  final _form = GlobalKey<FormState>();
+  late final _name = TextEditingController(text: widget.item.name);
+  late final _barcode = TextEditingController(text: widget.item.barcode ?? '');
+  late String _section = pantrySections.contains(widget.item.pantrySection)
+      ? widget.item.pantrySection
+      : 'Pantry';
+  late FinanceCategory _category = widget.item.financeCategory;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _barcode.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (!_form.currentState!.validate()) return;
+    setState(() => _saving = true);
+    final repo = ref.read(pantryRepositoryProvider);
+    try {
+      final clash = await repo.findByName(_name.text);
+      if (clash != null && clash.id != widget.item.id) {
+        if (mounted) showSnack(context, 'Another item already has this name.');
+        return;
+      }
+      final barcode = _barcode.text.trim();
+      await repo.updateItem(widget.item.copyWith(
+        name: _name.text.trim(),
+        barcode: Value(barcode.isEmpty ? null : barcode),
+        pantrySection: _section,
+        financeCategory: _category,
+      ));
+      if (mounted) Navigator.pop(context);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 24 + MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        child: Form(
+          key: _form,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Edit item', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _name,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'Name'),
+              validator: (v) => (v ?? '').trim().isEmpty ? 'Required' : null,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _barcode,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Barcode (optional)'),
+            ),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  initialValue: _section,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Section'),
+                  items: [for (final s in pantrySections) DropdownMenuItem(value: s, child: Text(s))],
+                  onChanged: (v) => setState(() => _section = v!),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: DropdownButtonFormField<FinanceCategory>(
+                  initialValue: _category,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Category'),
+                  items: [
+                    for (final c in FinanceCategory.values)
+                      DropdownMenuItem(value: c, child: Text(c.label, overflow: TextOverflow.ellipsis)),
+                  ],
+                  onChanged: (v) => setState(() => _category = v!),
+                ),
+              ),
+            ]),
+            const SizedBox(height: 12),
+            Text(
+              'Unit: ${widget.item.baseUnit.label} (fixed, since stock and prices are stored in it)',
+              style: const TextStyle(color: CornucopiaColors.mutedInk, fontSize: 13),
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(onPressed: _saving ? null : _save, child: const Text('Save changes')),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}

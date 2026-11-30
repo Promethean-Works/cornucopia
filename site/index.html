@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cornucopia: an offline-first smart pantry for Android and iOS</title>
+<meta name="description" content="Cornucopia tracks your pantry with FIFO batches, matches recipes to what you have, scans barcodes and receipts, compares supermarket prices and builds your shopping list. No cloud, no accounts. Open source.">
+<meta property="og:title" content="Cornucopia: your pantry, offline and in order">
+<meta property="og:description" content="Offline-first pantry, recipes, scanner, shopping list and spending ledger for Android and iOS.">
+<meta property="og:image" content="assets/icon.png">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="nav"><div class="wrap">
+  <a class="brand" href="#top"><img src="assets/icon.png" alt="" width="28" height="28">Cornucopia</a>
+  <a class="l" href="#why">Why</a>
+  <a class="l" href="#features">Features</a>
+  <a class="l" href="#build">Build</a>
+  <a class="l" href="#stack">Stack</a>
+  <a class="l" href="#faq">FAQ</a>
+  <a class="btn sm" href="#build">Get started</a>
+</div></header>
+
+<main id="top">
+<div class="hero"><div class="wrap">
+  <h1>Your pantry,<br>offline and in order.</h1>
+  <p class="lead">Cornucopia is an offline-first smart pantry for Android and iOS. Track what you have, cook what it allows, scan what you buy, and let the shopping list restock itself. No account, no cloud, no API keys.</p>
+  <div class="cta">
+    <a class="btn" href="#build">Build the app</a>
+    <a class="btn ghost" href="#features">See the features</a>
+  </div>
+  <div class="badges">Open source · AGPL-3.0 · Flutter · Android &amp; iOS · All data stays on your device</div>
+
+  <div class="phones" aria-label="Illustrations of the Pantry, Recipes and Ledger screens">
+    <div class="phone"><div class="bar">Pantry</div><div class="body">
+      <div class="row"><span>Rice<small>2 batches · 1.8 kg</small></span><span class="pill">€1.20/kg</span></div>
+      <div class="row"><span>Yogurt<small>Expires in 2 days</small></span><span class="pill warn">Use soon</span></div>
+      <div class="row"><span>Olive oil<small>750 ml</small></span><span class="pill">OK</span></div>
+      <div class="row"><span>Eggs<small>6 pcs</small></span><span class="pill gold">Low</span></div>
+      <div class="row"><span>Tomatoes<small>1.2 kg</small></span><span class="pill">OK</span></div>
+    </div><div class="tabs"><b>Pantry</b><span>Recipes</span><span>Shopping</span><span>Ledger</span></div></div>
+    <div class="phone lg"><div class="bar">Recipes</div><div class="body">
+      <div class="row"><span>Tomato risotto<small>Have 7 of 8 ingredients</small></span><span class="pill">88%</span></div>
+      <div class="row"><span>Shakshuka<small>Have 5 of 6 ingredients</small></span><span class="pill">83%</span></div>
+      <div class="row"><span>Pad thai<small>Missing noodles, tamarind</small></span><span class="pill gold">60%</span></div>
+      <div class="row"><span>Cooked this<small>Deducts oldest batches first</small></span><span class="pill">FIFO</span></div>
+    </div><div class="tabs"><span>Pantry</span><b>Recipes</b><span>Shopping</span><span>Ledger</span></div></div>
+    <div class="phone"><div class="bar">Ledger</div><div class="body">
+      <div class="donut"></div>
+      <div class="row"><span>Groceries<small>November</small></span><span class="pill">€412</span></div>
+      <div class="row"><span>Receipts<small>14 scanned</small></span><span class="pill">JSON</span></div>
+    </div><div class="tabs"><span>Pantry</span><span>Recipes</span><span>Shopping</span><b>Ledger</b></div></div>
+  </div>
+  <p class="mockcap">Illustrations of the app's screens, with sample data.</p>
+</div></div>
+
+<section id="why"><div class="wrap">
+  <h2>A pantry app that keeps to itself</h2>
+  <p class="sub">Most kitchen apps want an account and a subscription. Cornucopia keeps everything in an SQLite database on your phone.</p>
+  <div class="grid">
+    <div class="card"><h3>Offline-first</h3><p>Everything works without a connection. Only the optional barcode lookup talks to the network, and it caches results.</p></div>
+    <div class="card"><h3>No accounts, no keys</h3><p>Nothing to sign up for, no API keys to manage, no subscription to cancel.</p></div>
+    <div class="card"><h3>Private by design</h3><p>Receipt OCR runs on the device. Your purchases and spending never leave it unless you export them.</p></div>
+    <div class="card"><h3>Open source</h3><p>Licensed under the GNU AGPL v3.0. Read it, build it, change it.</p></div>
+  </div>
+</div></section>
+
+<section id="features" class="alt"><div class="wrap">
+  <h2>From shelf to shopping list</h2>
+  <p class="sub">Four tabs that cover the whole loop: stock, cook, buy, account.</p>
+
+  <div class="feature">
+    <div class="text">
+      <h3>Inventory with FIFO batches</h3>
+      <p>Every purchase is a batch with its own quantity, price and expiry. Cooking and consuming draw from the oldest batch first, so nothing is forgotten at the back of the cupboard.</p>
+      <ul><li>Quantities normalised to <code>g</code>, <code>ml</code> and <code>pcs</code></li><li>Item detail with batch history</li><li>Unit prices in €/kg and €/L</li></ul>
+    </div>
+    <div class="phone" style="margin:auto"><div class="bar">Rice</div><div class="body">
+      <div class="row"><span>Batch 1<small>Bought 3 Nov · exp 3 Mar</small></span><span class="pill gold">400 g</span></div>
+      <div class="row"><span>Batch 2<small>Bought 21 Nov · exp 21 Aug</small></span><span class="pill">1.4 kg</span></div>
+    </div></div>
+  </div>
+
+  <div class="feature flip">
+    <div class="text">
+      <h3>A recipe matcher that knows your shelves</h3>
+      <p>Recipes are ranked by how much of them you can already cook. Press <strong>Cooked This</strong> and the ingredients are deducted from the oldest batches.</p>
+      <ul><li>Write your own recipes in the editor</li><li>See exactly what is missing</li><li>Add missing items to the shopping list</li></ul>
+    </div>
+    <div class="phone" style="margin:auto"><div class="bar">Tomato risotto</div><div class="body">
+      <div class="row"><span>Arborio rice<small>Have 1.8 kg</small></span><span class="pill">✓</span></div>
+      <div class="row"><span>Parmesan<small>Missing</small></span><span class="pill warn">Add</span></div>
+      <div class="row"><span><b>Cooked This</b></span><span class="pill">FIFO</span></div>
+    </div></div>
+  </div>
+
+  <div class="feature">
+    <div class="text">
+      <h3>Barcode and receipt scanner</h3>
+      <p>Scan a barcode to fill in a product from <a href="https://world.openfoodfacts.org">Open Food Facts</a>, a free keyless API. Photograph a receipt and on-device OCR reads the lines.</p>
+      <ul><li>Receipt abbreviations are learned: confirm once, matched forever</li><li>Works with Portuguese receipts and English item names</li><li>Lookups are cached in SQLite</li></ul>
+    </div>
+    <div class="phone" style="margin:auto"><div class="bar">Review receipt</div><div class="body">
+      <div class="row"><span>IOG GREGO 4X<small>→ Greek yogurt</small></span><span class="pill">€2.49</span></div>
+      <div class="row"><span>AZEITE VG 750<small>→ Olive oil</small></span><span class="pill">€6.99</span></div>
+      <div class="row"><span>OVOS L 12<small>Unmatched</small></span><span class="pill warn">Pick</span></div>
+    </div></div>
+  </div>
+
+  <div class="feature flip">
+    <div class="text">
+      <h3>Compare stores, restock automatically</h3>
+      <p>Compare the price of the same cart across supermarkets. Stores that priced every line rank first; missing prices are estimated from other stores and flagged. Checkout turns the list into stock.</p>
+      <ul><li>Shareable price packs, idempotent imports</li><li>Low-stock items join the list on their own</li></ul>
+    </div>
+    <div class="phone" style="margin:auto"><div class="bar">Compare stores</div><div class="body">
+      <div class="row"><span>Store A<small>All 12 lines priced</small></span><span class="pill">€38.10</span></div>
+      <div class="row"><span>Store B<small>2 lines estimated</small></span><span class="pill gold">€36.40*</span></div>
+    </div></div>
+  </div>
+
+  <div class="feature">
+    <div class="text">
+      <h3>A ledger you can take with you</h3>
+      <p>A monthly donut chart splits spending by category. Export finance data as versioned JSON, where per-category splits always add up to the receipt total.</p>
+      <ul><li>Full backup is a plain SQLite copy via the share sheet</li><li>Restore replaces all data</li></ul>
+    </div>
+    <div class="phone" style="margin:auto"><div class="bar">Ledger</div><div class="body"><div class="donut"></div></div></div>
+  </div>
+</div></section>
+
+<section id="design"><div class="wrap">
+  <h2>The Fresh Market look</h2>
+  <p class="sub">Forest green, sage, gold and terracotta on a warm canvas, in Material 3. The same palette runs through this site.</p>
+  <div class="palette" role="img" aria-label="Palette: forest green, sage, gold, terracotta, canvas">
+    <i style="background:#1b4332"></i><i style="background:#52b788"></i><i style="background:#d4a373"></i><i style="background:#e07a5f"></i><i style="background:#faf9f6"></i>
+  </div>
+</div></section>
+
+<section id="build" class="alt"><div class="wrap">
+  <h2>Build it</h2>
+  <p class="sub">Cornucopia is built from source with Flutter 3.x (Dart 3.9 or newer).</p>
+<pre><code>flutter pub get
+dart run build_runner build
+flutter run</code></pre>
+  <p>Then open <strong>Ledger → Settings → Load sample data</strong> to explore with demo content. Run the business-logic and screen tests with <code>flutter test</code>.</p>
+  <p><strong>iOS note:</strong> receipt OCR needs ML Kit's <code>LatinOCRResources.bundle</code> added to the Runner target under <em>Copy Bundle Resources</em>. Android needs nothing extra.</p>
+</div></section>
+
+<section id="stack"><div class="wrap">
+  <h2>Under the hood</h2>
+  <table>
+    <tr><th>UI</th><td>Flutter, Material 3</td></tr>
+    <tr><th>State and routing</th><td><code>flutter_riverpod</code> 3, <code>go_router</code> with a four-tab shell</td></tr>
+    <tr><th>Database</th><td><code>drift</code> on SQLite</td></tr>
+    <tr><th>Barcode</th><td><code>mobile_scanner</code> and Open Food Facts</td></tr>
+    <tr><th>Receipt OCR</th><td>Google ML Kit text recognition, on-device</td></tr>
+    <tr><th>Charts and matching</th><td><code>fl_chart</code>, <code>string_similarity</code></td></tr>
+    <tr><th>Backup and export</th><td><code>share_plus</code>, <code>file_picker</code>, <code>sqlite3</code></td></tr>
+  </table>
+</div></section>
+
+<section id="faq" class="alt"><div class="wrap">
+  <h2>Questions</h2>
+  <details><summary>Is Cornucopia free?</summary><p>Yes. It is open source under the GNU AGPL v3.0.</p></details>
+  <details><summary>Does my data leave my phone?</summary><p>No. Data lives in an on-device SQLite database. Only the optional Open Food Facts barcode lookup uses the network, and exports and backups are shared only when you choose.</p></details>
+  <details><summary>How do I move to a new phone?</summary><p>Create a backup from Settings (a full SQLite copy through the share sheet) and restore it on the new device.</p></details>
+  <details><summary>Why does receipt scanning not work on iOS?</summary><p>ML Kit's model files must be added to the Runner target by hand. See the build notes above.</p></details>
+  <details><summary>Which currency and units does it use?</summary><p>Prices are in euros. Quantities are stored in grams, millilitres and pieces, and compared as €/kg or €/L.</p></details>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <span>Cornucopia, by <a href="https://promethean-works.github.io/website/">Promethean Works</a>. GNU AGPL v3.0.<br>Product data from <a href="https://world.openfoodfacts.org">Open Food Facts</a>.</span>
+  <span><a href="#top">Back to top</a> · <a href="#build">Build</a> · <a href="#faq">FAQ</a></span>
+</div></footer>
+<script src="copy.js" defer></script>
+</body>
+</html>
