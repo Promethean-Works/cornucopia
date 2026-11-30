@@ -1,0 +1,77 @@
+# Cornucopia
+
+Offline-first smart pantry for Flutter (Android & iOS): inventory with FIFO batches, recipe matcher,
+barcode + receipt scanner, supermarket price comparison and auto-restocking shopping list.
+
+**No cloud, no accounts, no API keys, no subscriptions.** All data lives in an on-device SQLite database.
+Licensed under the [GNU AGPL v3.0](LICENSE).
+
+## Stack
+
+| Concern | Package |
+| --- | --- |
+| UI | Flutter, Material 3 (`material_ui`) |
+| State / routing | `flutter_riverpod` 3, `go_router` (4-tab `StatefulShellRoute`) |
+| Database | `drift` + `drift_flutter` (SQLite) |
+| Barcode | `mobile_scanner` + keyless [Open Food Facts](https://world.openfoodfacts.org) API (cached in SQLite) |
+| Receipt OCR | `google_mlkit_text_recognition` (on-device) + `image_picker` |
+| Charts | `fl_chart` |
+| Fuzzy matching | `string_similarity` |
+| Export / backup | `share_plus`, `file_picker`, `sqlite3` (backup validation) |
+
+## Layout
+
+```text
+lib/
+  core/        theme, logo, shared widgets, router, providers, Drift database
+  features/
+    pantry/    items, FIFO batches, item detail, price comparison
+    recipes/   matcher, detail ("Cooked This"), editor
+    shopping/  list, store comparison, checkout
+    scanner/   dual scanner, Open Food Facts, receipt parser + OCR, review
+    ledger/    monthly donut (fl_chart), receipts, finance JSON export
+    settings/  backups, price packs, sample data
+```
+
+Each feature has `data/` (repositories & services), `domain/` (models) and `presentation/`.
+
+## Run
+
+```sh
+flutter pub get
+dart run build_runner build   # generates lib/core/database/app_database.g.dart
+flutter run
+```
+
+Open **Ledger → Settings → Load sample data** to explore with demo content.
+
+```sh
+flutter test      # business logic (FIFO, matcher, cart, finance contract, OCR parser) + screen tests
+```
+
+## Dart & Flutter MCP server
+
+`.mcp.json` registers the official `dart mcp-server` for Claude Code (analysis, tests, pub, hot reload,
+widget tree). Requires Dart 3.9+.
+
+## iOS note: ML Kit resources
+
+`google_mlkit_text_recognition` uses Swift Package Manager on iOS, which cannot bundle ML Kit's model
+files automatically. Download `LatinOCRResources.bundle` from the
+[`d-date/google-mlkit-swiftpm` 9.0.3 release](https://github.com/d-date/google-mlkit-swiftpm/releases/tag/9.0.3)
+and add it to the Runner target under **Build Phases → Copy Bundle Resources**. Receipt OCR will not
+work on iOS until this is done. (Android needs no extra step.)
+
+## Data portability
+
+* **Finance export** – `v1` JSON (`source_app: "cornucopia"`) with per-category splits that always sum to the receipt total.
+* **Price packs** – shareable JSON of normalised unit prices; imports are idempotent.
+* **Backup** – full SQLite copy via the share sheet; restore replaces all data.
+
+## Design notes
+
+* Quantities are normalised to base units (`g`, `ml`, `pcs`); price comparison uses `€/kg` / `€/L`.
+* Cart comparison ranks stores that priced every line ahead of partial ones; lines a store has no price
+  for are estimated from other stores' prices and flagged.
+* Receipt text → item mappings are learned (`receipt_aliases`), so Portuguese receipt abbreviations
+  match English item names after the first confirmation.
