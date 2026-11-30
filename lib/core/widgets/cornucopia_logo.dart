@@ -8,19 +8,46 @@ import '../theme/cornucopia_theme.dart';
 ///
 /// All geometry is authored on a 1024 x 1024 grid and scaled to [size].
 class CornucopiaLogo extends StatelessWidget {
-  const CornucopiaLogo({super.key, this.size = 96});
+  const CornucopiaLogo({
+    super.key,
+    this.size = 96,
+    this.background = true,
+    this.rounded = true,
+    this.markScale = 1,
+  });
 
   final double size;
+
+  /// Paint the forest-green tile (false = transparent mark only).
+  final bool background;
+
+  /// Round the tile corners (false = full-bleed square, for iOS icons).
+  final bool rounded;
+
+  /// Scales the mark about the centre (adaptive-icon foregrounds use ~0.62).
+  final double markScale;
 
   @override
   Widget build(BuildContext context) => CustomPaint(
         size: Size.square(size),
-        painter: const CornucopiaLogoPainter(),
+        painter: CornucopiaLogoPainter(
+          background: background,
+          rounded: rounded,
+          markScale: markScale,
+        ),
       );
 }
 
 class CornucopiaLogoPainter extends CustomPainter {
-  const CornucopiaLogoPainter();
+  const CornucopiaLogoPainter({
+    this.background = true,
+    this.rounded = true,
+    this.markScale = 1,
+  });
+
+  final bool background;
+  final bool rounded;
+  final double markScale;
 
   static const _phi = 1.618033988749895;
 
@@ -30,13 +57,19 @@ class CornucopiaLogoPainter extends CustomPainter {
     canvas.scale(size.width / 1024, size.height / 1024);
 
     // Background: rounded square, corner radius 224/1024.
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTWH(0, 0, 1024, 1024),
-        const Radius.circular(224),
-      ),
-      Paint()..color = CornucopiaColors.primary,
-    );
+    if (background) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          const Rect.fromLTWH(0, 0, 1024, 1024),
+          Radius.circular(rounded ? 224 : 0),
+        ),
+        Paint()..color = CornucopiaColors.primary,
+      );
+    }
+    canvas
+      ..translate(512, 512)
+      ..scale(markScale)
+      ..translate(-512, -512);
 
     // Golden-ratio (logarithmic) spiral: radius shrinks by phi every quarter turn.
     const center = Offset(465, 575);
@@ -111,5 +144,6 @@ class CornucopiaLogoPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant CornucopiaLogoPainter old) =>
+      old.background != background || old.rounded != rounded || old.markScale != markScale;
 }

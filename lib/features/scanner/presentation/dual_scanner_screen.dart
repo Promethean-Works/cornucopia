@@ -22,7 +22,7 @@ class DualScannerScreen extends ConsumerStatefulWidget {
 
 class _DualScannerScreenState extends ConsumerState<DualScannerScreen>
     with SingleTickerProviderStateMixin {
-  final _controller = MobileScannerController(detectionSpeed: DetectionSpeed.noDuplicates);
+  final _controller = MobileScannerController();
   late final AnimationController _laser =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..repeat(reverse: true);
 

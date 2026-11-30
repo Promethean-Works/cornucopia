@@ -167,6 +167,21 @@ class AppDatabase extends _$AppDatabase {
     }
   }
 
+  /// Drops unchecked auto-restock entries for [itemId] once stock is back at or
+  /// above its minimum (e.g. after adding stock or checking out).
+  Future<void> pruneAutoRestock(int itemId) async {
+    final item = await (select(items)..where((i) => i.id.equals(itemId))).getSingleOrNull();
+    if (item == null) return;
+    if (await totalRemaining(itemId) >= item.minStockQty) {
+      await (delete(shoppingListItems)
+            ..where((s) =>
+                s.itemId.equals(itemId) &
+                s.isChecked.equals(false) &
+                s.source.equals(ListSource.lowStockAuto.value)))
+          .go();
+    }
+  }
+
   Future<void> recordPriceObservation({
     required int itemId,
     required int supermarketId,

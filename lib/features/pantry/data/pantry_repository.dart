@@ -122,14 +122,18 @@ class PantryRepository {
     DateTime? expiresAt,
     int? purchaseLogId,
   }) =>
-      _db.into(_db.stockBatches).insert(StockBatchesCompanion.insert(
-            itemId: itemId,
-            purchaseLogId: Value(purchaseLogId),
-            initialQty: qty,
-            remainingQty: qty,
-            pricePaid: pricePaid,
-            expiresAt: Value(expiresAt),
-          ));
+      _db.transaction(() async {
+        final id = await _db.into(_db.stockBatches).insert(StockBatchesCompanion.insert(
+              itemId: itemId,
+              purchaseLogId: Value(purchaseLogId),
+              initialQty: qty,
+              remainingQty: qty,
+              pricePaid: pricePaid,
+              expiresAt: Value(expiresAt),
+            ));
+        await _db.pruneAutoRestock(itemId);
+        return id;
+      });
 
   Future<void> logStorePrice({
     required int itemId,

@@ -107,6 +107,10 @@ class ShoppingRepository {
       (_db.update(_db.shoppingListItems)..where((s) => s.id.equals(id)))
           .write(ShoppingListItemsCompanion(neededQty: Value(qty)));
 
+  /// Re-inserts a removed row (undo), keeping its original id.
+  Future<void> restore(ShoppingListItem row) =>
+      _db.into(_db.shoppingListItems).insertOnConflictUpdate(row);
+
   Future<void> remove(int id) =>
       (_db.delete(_db.shoppingListItems)..where((s) => s.id.equals(id))).go();
 
@@ -142,6 +146,7 @@ class ShoppingRepository {
                 expiresAt: Value(line.expiresAt),
                 createdAt: Value(purchasedAt ?? DateTime.now()),
               ));
+          await _db.pruneAutoRestock(line.itemId);
           if (supermarketId != null) {
             await _db.recordPriceObservation(
               itemId: item.id,

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cornucopia/core/database/app_database.dart';
 import 'package:cornucopia/core/utils/quantity_parser.dart';
 import 'package:cornucopia/features/ledger/data/finance_export_service.dart';
@@ -14,6 +16,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  regressions();
   late AppDatabase db;
   late PantryRepository pantry;
   late RecipeRepository recipes;
@@ -356,6 +359,84 @@ void main() {
       final r = parser.parse(['Lidl', 'TOTAL 5,00', 'TROCO 0,00', 'Obrigado pela visita']);
       expect(r.lines, isEmpty);
       expect(r.total, 5.00);
+    });
+  });
+}
+
+// Appended regression tests -------------------------------------------------
+void regressions() {
+  late AppDatabase db;
+  late PantryRepository pantry;
+  late ShoppingRepository shopping;
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    pantry = PantryRepository(db);
+    shopping = ShoppingRepository(db);
+  });
+  tearDown(() => db.close());
+
+  group('regressions', () {
+    test('auto-restock row is cleared once stock is back above minimum', () async {
+      final id = await pantry.addItem(
+          name: 'Milk',
+          pantrySection: 'Fridge',
+          financeCategory: FinanceCategory.groceriesFood,
+          baseUnit: BaseUnit.ml,
+          minStockQty: 1000,
+          autoRestock: true,
+          defaultRestockQty: 2000);
+      await pantry.addStockBatch(itemId: id, qty: 1500, pricePaid: 1);
+      await pantry.consumeItemFifo(id, 1000);
+      expect(await db.select(db.shoppingListItems).get(), hasLength(1));
+      await pantry.addStockBatch(itemId: id, qty: 2000, pricePaid: 1.7);
+      expect(await db.select(db.shoppingListItems).get(), isEmpty);
+    });
+
+    test('checkout clears auto-restock row; removed rows can be restored', () async {
+      final id = await pantry.addItem(
+          name: 'Oil',
+          pantrySection: 'Pantry',
+          financeCategory: FinanceCategory.groceriesFood,
+          baseUnit: BaseUnit.ml,
+          minStockQty: 500,
+          autoRestock: true,
+          defaultRestockQty: 750);
+      await db.upsertShoppingEntry(itemId: id, qty: 750, source: ListSource.lowStockAuto);
+      final row = (await db.select(db.shoppingListItems).get()).single;
+      await shopping.remove(row.id);
+      await shopping.restore(row);
+      expect((await db.select(db.shoppingListItems).get()).single.id, row.id);
+      await shopping.logPurchase(
+          storeName: 'Lidl',
+          lines: [CheckoutLine(itemId: id, qty: 750, pricePaid: 6.99, shoppingItemId: row.id)]);
+      expect(await db.select(db.shoppingListItems).get(), isEmpty);
+    });
+
+    test('VACUUM INTO produces a restorable copy', () async {
+      await pantry.addItem(
+          name: 'Rice',
+          pantrySection: 'Pantry',
+          financeCategory: FinanceCategory.groceriesFood,
+          baseUnit: BaseUnit.g);
+      final dir = Directory.systemTemp.createTempSync('cornucopia_bk');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final path = '${dir.path}/b.sqlite';
+      await db.customStatement('VACUUM INTO ?', [path]);
+      final copy = AppDatabase(NativeDatabase(File(path)));
+      expect((await copy.select(copy.items).get()).single.name, 'Rice');
+      await copy.close();
+    });
+
+    test('receipt parser keeps real products, skips payment lines', () {
+      final p = ReceiptParser(supermarkets: const [], candidates: const []);
+      final r = p.parse([
+        'Cashew Nuts 1.99',
+        'Barcode Reader 4.50',
+        'CASH 20.00',
+        'VISA 5.00',
+        'Tax 0.30',
+      ]);
+      expect(r.lines.map((l) => l.description), ['Cashew Nuts', 'Barcode Reader']);
     });
   });
 }

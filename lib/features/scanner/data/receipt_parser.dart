@@ -33,10 +33,9 @@ class ReceiptParser {
     RegExp(r'\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})\b'),
   ];
   static final _skipRe = RegExp(
-    r'sub-?total|\biva\b|troco|change|cash|numer|multibanco|visa|mastercard|'
-    r'contribuinte|\bnif\b|\btax\b|desconto|poupan|cart[aã]o|entregue|'
-    r'payment|pagamento|receipt|recibo|fatura|invoice|\btotal\b|a pagar|'
-    r'barcode\s*$',
+    r'\b(?:iva|nif|tax|cash|visa|change|total|troco)\b|'
+    r'\b(?:sub-?total|numer|multibanco|mastercard|contribuinte|desconto|poupan|'
+    r'cart[aã]o|entregue|payment|pagamento|receipt|recibo|fatura|invoice|a pagar)',
     caseSensitive: false,
   );
   static final _totalRe = RegExp(r'\btotal\b|a pagar', caseSensitive: false);

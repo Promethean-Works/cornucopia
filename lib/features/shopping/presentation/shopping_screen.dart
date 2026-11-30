@@ -7,6 +7,7 @@ import '../../../core/theme/cornucopia_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/common.dart';
 import '../domain/shopping_models.dart';
+import '../data/shopping_repository.dart';
 import 'checkout_sheet.dart';
 
 class ShoppingScreen extends ConsumerWidget {
@@ -248,9 +249,15 @@ class _CartRow extends ConsumerWidget {
         padding: const EdgeInsets.only(right: 20),
         child: const Icon(Icons.delete_outline, color: Colors.white),
       ),
-      onDismissed: (_) => repo.remove(line.row.id),
+      onDismissed: (_) async {
+        final row = line.row;
+        await repo.remove(row.id);
+        if (!context.mounted) return;
+        showSnack(context, '${line.item.name} removed', undo: () => repo.restore(row));
+      },
       child: InkWell(
         onTap: () => repo.setChecked(line.row.id, !line.row.isChecked),
+        onLongPress: () => _editQty(context, repo),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           child: Row(children: [
@@ -292,7 +299,30 @@ class _CartRow extends ConsumerWidget {
     );
   }
 
-  Future<void> _editPrice(BuildContext context, repo) async {
+  Future<void> _editQty(BuildContext context, ShoppingRepository repo) async {
+    final c = TextEditingController(text: formatQtyNumberLocal(line.row.neededQty));
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text('Quantity of ${line.item.name}'),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(suffixText: line.item.baseUnit.label),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Save')),
+        ],
+      ),
+    );
+    final v = parseDecimal(c.text);
+    c.dispose();
+    if (ok == true && v != null && v > 0) await repo.setQty(line.row.id, v);
+  }
+
+  Future<void> _editPrice(BuildContext context, ShoppingRepository repo) async {
     final c = TextEditingController(text: line.displayPrice?.toStringAsFixed(2) ?? '');
     final ok = await showDialog<bool>(
       context: context,
