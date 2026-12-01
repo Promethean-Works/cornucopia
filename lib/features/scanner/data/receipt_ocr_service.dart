@@ -21,6 +21,43 @@ class ReceiptOcrService {
     }
   }
 
+  /// Scans multiple images and combines results into a single ParsedReceipt.
+  Future<ParsedReceipt> scanImages(List<String> imagePaths) async {
+    final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
+    try {
+      final allLines = <ParsedLine>[];
+      String? storeText;
+      Supermarket? supermarket;
+      DateTime? date;
+      double? total;
+      String rawText = '';
+
+      for (final imagePath in imagePaths) {
+        final result = await recognizer.processImage(
+          InputImage.fromFilePath(imagePath),
+        );
+        final parsed = await parseLines(groupIntoRows(result));
+        allLines.addAll(parsed.lines);
+        storeText ??= parsed.storeText;
+        supermarket ??= parsed.supermarket;
+        date ??= parsed.date;
+        total ??= parsed.total;
+        rawText += parsed.rawText + '\n';
+      }
+
+      return ParsedReceipt(
+        lines: allLines,
+        storeText: storeText,
+        supermarket: supermarket,
+        date: date,
+        total: total,
+        rawText: rawText,
+      );
+    } finally {
+      await recognizer.close();
+    }
+  }
+
   Future<ParsedReceipt> parseLines(List<String> lines) async {
     final stores = await _db.allSupermarkets();
     final items = await _db.select(_db.items).get();

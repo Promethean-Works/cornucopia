@@ -51,6 +51,7 @@ dependencies:
   intl: ^0.20.3
   sqlite3: ^3.9.2
   string_similarity: ^2.2.0
+  camera: ^0.12.2
 
 dev_dependencies:
   flutter_test:
