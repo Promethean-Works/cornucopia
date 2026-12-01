@@ -19,6 +19,10 @@ abstract final class CornucopiaColors {
     terracotta,
     gold,
     Color(0xFF5C7A99),
+    Color(0xFF9B5DE5),
+    Color(0xFFE5A100),
+    Color(0xFF8C2F39),
+    Color(0xFF9A9A92),
   ];
 }
 

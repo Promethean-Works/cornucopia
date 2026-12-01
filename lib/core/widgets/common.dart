@@ -19,6 +19,10 @@ IconData categoryIcon(FinanceCategory c) => switch (c) {
       FinanceCategory.householdCleaning => Icons.cleaning_services_outlined,
       FinanceCategory.personalCare => Icons.spa_outlined,
       FinanceCategory.petSupplies => Icons.pets_outlined,
+      FinanceCategory.healthPharmacy => Icons.medication_outlined,
+      FinanceCategory.snacksTreats => Icons.cookie_outlined,
+      FinanceCategory.alcohol => Icons.wine_bar_outlined,
+      FinanceCategory.other => Icons.category_outlined,
     };
 
 enum PillTone { sage, gold, terracotta, neutral }

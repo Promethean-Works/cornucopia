@@ -8,6 +8,14 @@ class MonthlySpending {
 
   /// Only categories with spend > 0, largest first.
   final Map<FinanceCategory, double> byCategory;
+
+  /// Spend on essentials (needs) vs. luxuries (wants).
+  double get essentialTotal => byCategory.entries
+      .where((e) => e.key.essential)
+      .fold(0.0, (a, e) => a + e.value);
+  double get luxuryTotal => byCategory.entries
+      .where((e) => !e.key.essential)
+      .fold(0.0, (a, e) => a + e.value);
 }
 
 class LedgerEntry {

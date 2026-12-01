@@ -155,6 +155,15 @@ class _SpendingCard extends ConsumerWidget {
                           style: Theme.of(context).textTheme.headlineMedium
                               ?.copyWith(fontWeight: FontWeight.w800),
                         ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Needs ${formatEur(data.essentialTotal)} · '
+                          'Treats ${formatEur(data.luxuryTotal)}',
+                          style: const TextStyle(
+                            color: CornucopiaColors.mutedInk,
+                            fontSize: 13,
+                          ),
+                        ),
                         const SizedBox(height: 12),
                         if (data.byCategory.isEmpty)
                           const Text(
@@ -173,7 +182,7 @@ class _SpendingCard extends ConsumerWidget {
                                 const SizedBox(width: 8),
                                 Flexible(
                                   child: Text(
-                                    e.key.label,
+                                    '${e.key.label} · ${formatEur(e.value)}',
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),

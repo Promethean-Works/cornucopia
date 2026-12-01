@@ -176,6 +176,22 @@ class OpenFoodFactsService {
   }
 
   static FinanceCategory _categoryFrom(String tags) {
+    if (tags.contains('alcoholic-beverages') ||
+        tags.contains('beers') ||
+        tags.contains('wines') ||
+        tags.contains('spirits')) {
+      return FinanceCategory.alcohol;
+    }
+    if (tags.contains('snacks') ||
+        tags.contains('sweet-snacks') ||
+        tags.contains('candies') ||
+        tags.contains('confectioneries') ||
+        tags.contains('chocolates') ||
+        tags.contains('biscuits') ||
+        tags.contains('chips') ||
+        tags.contains('sodas')) {
+      return FinanceCategory.snacksTreats;
+    }
     if (tags.contains('beverages') ||
         tags.contains('waters') ||
         tags.contains('juices')) {

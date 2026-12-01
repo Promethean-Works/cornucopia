@@ -18,9 +18,16 @@ enum FinanceCategory {
   groceriesBeverages('groceries_beverages', 'Beverages'),
   householdCleaning('household_cleaning', 'Household'),
   personalCare('personal_care', 'Personal Care'),
-  petSupplies('pet_supplies', 'Pet Supplies');
+  petSupplies('pet_supplies', 'Pet Supplies'),
+  healthPharmacy('health_pharmacy', 'Health & Pharmacy'),
+  snacksTreats('snacks_treats', 'Snacks & Treats', essential: false),
+  alcohol('alcohol', 'Alcohol', essential: false),
+  other('other', 'Other', essential: false);
 
-  const FinanceCategory(this.value, this.label);
+  const FinanceCategory(this.value, this.label, {this.essential = true});
+
+  /// `true` for needs, `false` for wants/luxuries (candy, alcohol, ...).
+  final bool essential;
 
   /// Stable identifier used in the DB and in the finance JSON contract.
   final String value;
