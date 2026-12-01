@@ -182,6 +182,9 @@ class ShoppingListItems extends Table {
       .references(Recipes, #id, onDelete: KeyAction.cascade)();
   BoolColumn get isChecked => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+
+  /// Set when the row was bought/archived; null while it is on the active list.
+  DateTimeColumn get archivedAt => dateTime().nullable()();
 }
 
 /// Local cache of Open Food Facts responses (offline lookups).

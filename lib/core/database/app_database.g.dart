@@ -3367,6 +3367,17 @@ class $ShoppingListItemsTable extends ShoppingListItems
     requiredDuringInsert: false,
     defaultValue: currentDateAndTime,
   );
+  static const VerificationMeta _archivedAtMeta = const VerificationMeta(
+    'archivedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> archivedAt = GeneratedColumn<DateTime>(
+    'archived_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3378,6 +3389,7 @@ class $ShoppingListItemsTable extends ShoppingListItems
     recipeId,
     isChecked,
     createdAt,
+    archivedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3446,6 +3458,12 @@ class $ShoppingListItemsTable extends ShoppingListItems
         createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
       );
     }
+    if (data.containsKey('archived_at')) {
+      context.handle(
+        _archivedAtMeta,
+        archivedAt.isAcceptableOrUnknown(data['archived_at']!, _archivedAtMeta),
+      );
+    }
     return context;
   }
 
@@ -3493,6 +3511,10 @@ class $ShoppingListItemsTable extends ShoppingListItems
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
       )!,
+      archivedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}archived_at'],
+      ),
     );
   }
 
@@ -3516,6 +3538,9 @@ class ShoppingListItem extends DataClass
   final int? recipeId;
   final bool isChecked;
   final DateTime createdAt;
+
+  /// Set when the row was bought/archived; null while it is on the active list.
+  final DateTime? archivedAt;
   const ShoppingListItem({
     required this.id,
     required this.itemId,
@@ -3526,6 +3551,7 @@ class ShoppingListItem extends DataClass
     this.recipeId,
     required this.isChecked,
     required this.createdAt,
+    this.archivedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3549,6 +3575,9 @@ class ShoppingListItem extends DataClass
     }
     map['is_checked'] = Variable<bool>(isChecked);
     map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || archivedAt != null) {
+      map['archived_at'] = Variable<DateTime>(archivedAt);
+    }
     return map;
   }
 
@@ -3569,6 +3598,9 @@ class ShoppingListItem extends DataClass
           : Value(recipeId),
       isChecked: Value(isChecked),
       createdAt: Value(createdAt),
+      archivedAt: archivedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(archivedAt),
     );
   }
 
@@ -3589,6 +3621,7 @@ class ShoppingListItem extends DataClass
       recipeId: serializer.fromJson<int?>(json['recipeId']),
       isChecked: serializer.fromJson<bool>(json['isChecked']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      archivedAt: serializer.fromJson<DateTime?>(json['archivedAt']),
     );
   }
   @override
@@ -3604,6 +3637,7 @@ class ShoppingListItem extends DataClass
       'recipeId': serializer.toJson<int?>(recipeId),
       'isChecked': serializer.toJson<bool>(isChecked),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'archivedAt': serializer.toJson<DateTime?>(archivedAt),
     };
   }
 
@@ -3617,6 +3651,7 @@ class ShoppingListItem extends DataClass
     Value<int?> recipeId = const Value.absent(),
     bool? isChecked,
     DateTime? createdAt,
+    Value<DateTime?> archivedAt = const Value.absent(),
   }) => ShoppingListItem(
     id: id ?? this.id,
     itemId: itemId ?? this.itemId,
@@ -3631,6 +3666,7 @@ class ShoppingListItem extends DataClass
     recipeId: recipeId.present ? recipeId.value : this.recipeId,
     isChecked: isChecked ?? this.isChecked,
     createdAt: createdAt ?? this.createdAt,
+    archivedAt: archivedAt.present ? archivedAt.value : this.archivedAt,
   );
   ShoppingListItem copyWithCompanion(ShoppingListItemsCompanion data) {
     return ShoppingListItem(
@@ -3647,6 +3683,9 @@ class ShoppingListItem extends DataClass
       recipeId: data.recipeId.present ? data.recipeId.value : this.recipeId,
       isChecked: data.isChecked.present ? data.isChecked.value : this.isChecked,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      archivedAt: data.archivedAt.present
+          ? data.archivedAt.value
+          : this.archivedAt,
     );
   }
 
@@ -3661,7 +3700,8 @@ class ShoppingListItem extends DataClass
           ..write('source: $source, ')
           ..write('recipeId: $recipeId, ')
           ..write('isChecked: $isChecked, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('archivedAt: $archivedAt')
           ..write(')'))
         .toString();
   }
@@ -3677,6 +3717,7 @@ class ShoppingListItem extends DataClass
     recipeId,
     isChecked,
     createdAt,
+    archivedAt,
   );
   @override
   bool operator ==(Object other) =>
@@ -3690,7 +3731,8 @@ class ShoppingListItem extends DataClass
           other.source == this.source &&
           other.recipeId == this.recipeId &&
           other.isChecked == this.isChecked &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.archivedAt == this.archivedAt);
 }
 
 class ShoppingListItemsCompanion extends UpdateCompanion<ShoppingListItem> {
@@ -3703,6 +3745,7 @@ class ShoppingListItemsCompanion extends UpdateCompanion<ShoppingListItem> {
   final Value<int?> recipeId;
   final Value<bool> isChecked;
   final Value<DateTime> createdAt;
+  final Value<DateTime?> archivedAt;
   const ShoppingListItemsCompanion({
     this.id = const Value.absent(),
     this.itemId = const Value.absent(),
@@ -3713,6 +3756,7 @@ class ShoppingListItemsCompanion extends UpdateCompanion<ShoppingListItem> {
     this.recipeId = const Value.absent(),
     this.isChecked = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.archivedAt = const Value.absent(),
   });
   ShoppingListItemsCompanion.insert({
     this.id = const Value.absent(),
@@ -3724,6 +3768,7 @@ class ShoppingListItemsCompanion extends UpdateCompanion<ShoppingListItem> {
     this.recipeId = const Value.absent(),
     this.isChecked = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.archivedAt = const Value.absent(),
   }) : itemId = Value(itemId),
        neededQty = Value(neededQty),
        source = Value(source);
@@ -3737,6 +3782,7 @@ class ShoppingListItemsCompanion extends UpdateCompanion<ShoppingListItem> {
     Expression<int>? recipeId,
     Expression<bool>? isChecked,
     Expression<DateTime>? createdAt,
+    Expression<DateTime>? archivedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -3749,6 +3795,7 @@ class ShoppingListItemsCompanion extends UpdateCompanion<ShoppingListItem> {
       if (recipeId != null) 'recipe_id': recipeId,
       if (isChecked != null) 'is_checked': isChecked,
       if (createdAt != null) 'created_at': createdAt,
+      if (archivedAt != null) 'archived_at': archivedAt,
     });
   }
 
@@ -3762,6 +3809,7 @@ class ShoppingListItemsCompanion extends UpdateCompanion<ShoppingListItem> {
     Value<int?>? recipeId,
     Value<bool>? isChecked,
     Value<DateTime>? createdAt,
+    Value<DateTime?>? archivedAt,
   }) {
     return ShoppingListItemsCompanion(
       id: id ?? this.id,
@@ -3774,6 +3822,7 @@ class ShoppingListItemsCompanion extends UpdateCompanion<ShoppingListItem> {
       recipeId: recipeId ?? this.recipeId,
       isChecked: isChecked ?? this.isChecked,
       createdAt: createdAt ?? this.createdAt,
+      archivedAt: archivedAt ?? this.archivedAt,
     );
   }
 
@@ -3811,6 +3860,9 @@ class ShoppingListItemsCompanion extends UpdateCompanion<ShoppingListItem> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (archivedAt.present) {
+      map['archived_at'] = Variable<DateTime>(archivedAt.value);
+    }
     return map;
   }
 
@@ -3825,7 +3877,8 @@ class ShoppingListItemsCompanion extends UpdateCompanion<ShoppingListItem> {
           ..write('source: $source, ')
           ..write('recipeId: $recipeId, ')
           ..write('isChecked: $isChecked, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('archivedAt: $archivedAt')
           ..write(')'))
         .toString();
   }
@@ -7762,6 +7815,7 @@ typedef $$ShoppingListItemsTableCreateCompanionBuilder =
       Value<int?> recipeId,
       Value<bool> isChecked,
       Value<DateTime> createdAt,
+      Value<DateTime?> archivedAt,
     });
 typedef $$ShoppingListItemsTableUpdateCompanionBuilder =
     ShoppingListItemsCompanion Function({
@@ -7774,6 +7828,7 @@ typedef $$ShoppingListItemsTableUpdateCompanionBuilder =
       Value<int?> recipeId,
       Value<bool> isChecked,
       Value<DateTime> createdAt,
+      Value<DateTime?> archivedAt,
     });
 
 final class $$ShoppingListItemsTableReferences
@@ -7882,6 +7937,11 @@ class $$ShoppingListItemsTableFilterComposer
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get archivedAt => $composableBuilder(
+    column: $table.archivedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7994,6 +8054,11 @@ class $$ShoppingListItemsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get archivedAt => $composableBuilder(
+    column: $table.archivedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ItemsTableOrderingComposer get itemId {
     final $$ItemsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -8092,6 +8157,11 @@ class $$ShoppingListItemsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get archivedAt => $composableBuilder(
+    column: $table.archivedAt,
+    builder: (column) => column,
+  );
 
   $$ItemsTableAnnotationComposer get itemId {
     final $$ItemsTableAnnotationComposer composer = $composerBuilder(
@@ -8209,6 +8279,7 @@ class $$ShoppingListItemsTableTableManager
                 Value<int?> recipeId = const Value.absent(),
                 Value<bool> isChecked = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime?> archivedAt = const Value.absent(),
               }) => ShoppingListItemsCompanion(
                 id: id,
                 itemId: itemId,
@@ -8219,6 +8290,7 @@ class $$ShoppingListItemsTableTableManager
                 recipeId: recipeId,
                 isChecked: isChecked,
                 createdAt: createdAt,
+                archivedAt: archivedAt,
               ),
           createCompanionCallback:
               ({
@@ -8231,6 +8303,7 @@ class $$ShoppingListItemsTableTableManager
                 Value<int?> recipeId = const Value.absent(),
                 Value<bool> isChecked = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime?> archivedAt = const Value.absent(),
               }) => ShoppingListItemsCompanion.insert(
                 id: id,
                 itemId: itemId,
@@ -8241,6 +8314,7 @@ class $$ShoppingListItemsTableTableManager
                 recipeId: recipeId,
                 isChecked: isChecked,
                 createdAt: createdAt,
+                archivedAt: archivedAt,
               ),
           withReferenceMapper: (p0) => p0
               .map(

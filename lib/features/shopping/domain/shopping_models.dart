@@ -29,6 +29,14 @@ class ShoppingLine {
               (row.estimatedPrice! - bestLinePrice!).abs() < 0.005));
 }
 
+/// A bought/archived shopping row, newest first in the archive view.
+class ArchivedLine {
+  const ArchivedLine({required this.row, required this.item});
+
+  final ShoppingListItem row;
+  final Item item;
+}
+
 class StoreTotal {
   const StoreTotal({
     required this.store,

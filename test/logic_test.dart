@@ -198,7 +198,12 @@ void main() {
       expect(log.totalAmount, closeTo(8.69, 1e-9));
       expect(log.financeExported, isFalse);
       expect(await db.totalRemaining(milkItem.id), before + 2000);
-      expect(await db.select(db.shoppingListItems).get(), isEmpty);
+      final left = await db.select(db.shoppingListItems).get();
+      expect(left.every((r) => r.archivedAt != null && r.isChecked), isTrue);
+      expect((await shopping.watchCartComparison().first).lines, isEmpty);
+      expect(await shopping.watchArchived().first, hasLength(left.length));
+      await shopping.unarchive(left.first.id);
+      expect((await shopping.watchCartComparison().first).lines, hasLength(1));
       final batches = await (db.select(db.stockBatches)..where((b) => b.purchaseLogId.equals(logId))).get();
       expect(batches, hasLength(2));
     });

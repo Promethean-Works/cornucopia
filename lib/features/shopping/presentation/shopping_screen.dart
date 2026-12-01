@@ -30,14 +30,38 @@ class ShoppingScreen extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  child: Text('${formatEur(cart.estimatedTotal)} est.',
-                      style: const TextStyle(
-                          color: Color(0xFF2A1D0C), fontSize: 18, fontWeight: FontWeight.w700)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  child: Text(
+                    '${formatEur(cart.estimatedTotal)} est.',
+                    style: const TextStyle(
+                      color: Color(0xFF2A1D0C),
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ),
             ),
       actions: [
+        HeaderIconButton(
+          icon: Icons.inventory_2_outlined,
+          tooltip: 'Archive',
+          onPressed: () => _openArchive(context, ref),
+        ),
+        if (cart != null && cart.lines.any((l) => l.row.isChecked))
+          HeaderIconButton(
+            icon: Icons.archive_outlined,
+            tooltip: 'Archive ticked items',
+            onPressed: () async {
+              final n = await ref
+                  .read(shoppingRepositoryProvider)
+                  .archiveChecked();
+              if (context.mounted) showSnack(context, '$n item(s) archived');
+            },
+          ),
         HeaderIconButton(
           icon: Icons.add,
           tooltip: 'Add item',
@@ -48,71 +72,155 @@ class ShoppingScreen extends ConsumerWidget {
       floatingActionButton: cart == null || cart.lines.isEmpty
           ? null
           : FloatingActionButton.extended(
+        heroTag: 'fab_shopping',
               onPressed: () => _checkout(context, ref, cart),
               icon: const Icon(Icons.shopping_bag_outlined),
               label: const Text('Checkout & Log Purchase'),
             ),
-      child: cartAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Could not load list: $e')),
-        data: (cart) => cart.lines.isEmpty
-            ? const EmptyState(
-                icon: Icons.shopping_cart_outlined,
-                title: 'Your list is empty',
-                message:
-                    'Items appear here when stock runs low, when you add missing recipe ingredients, or with the + button.',
-              )
-            : _CartList(cart: cart),
+      child: Column(
+        children: [
+          Expanded(
+            child: cartAsync.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) => Center(child: Text('Could not load list: $e')),
+              data: (cart) => cart.lines.isEmpty
+                  ? const EmptyState(
+                      icon: Icons.shopping_cart_outlined,
+                      title: 'Your list is empty',
+                      message:
+                          'Items appear here when stock runs low, when you add missing recipe ingredients, or with the + button.',
+                    )
+                  : _CartList(cart: cart),
+            ),
+          ),
+        ],
       ),
     );
   }
 
   Future<void> _addManual(BuildContext context, WidgetRef ref) async {
-    final items = await ref.read(pantryRepositoryProvider).allItems();
+    final pantry = ref.read(pantryRepositoryProvider);
+    final items = await pantry.allItems();
     if (!context.mounted) return;
-    if (items.isEmpty) {
-      showSnack(context, 'Add items to your pantry first.');
-      return;
-    }
-    Item? selected;
+    final nameC = TextEditingController();
     final qtyC = TextEditingController(text: '1');
+    var unit = BaseUnit.pcs;
+    Item? existing;
+    Item? matchFor(String text) {
+      final t = text.trim().toLowerCase();
+      for (final i in items) {
+        if (i.name.toLowerCase() == t) return i;
+      }
+      return null;
+    }
+
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
           title: const Text('Add to list'),
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
-            DropdownButtonFormField<Item>(
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Item'),
-              items: [for (final i in items) DropdownMenuItem(value: i, child: Text(i.name))],
-              onChanged: (v) => setState(() {
-                selected = v;
-                qtyC.text = v == null ? '1' : formatQtyNumberLocal(v.defaultRestockQty);
-              }),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: qtyC,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(labelText: 'Quantity (${selected?.baseUnit.label ?? '…'})'),
-            ),
-          ]),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Autocomplete<Item>(
+                displayStringForOption: (i) => i.name,
+                optionsBuilder: (v) {
+                  final t = v.text.trim().toLowerCase();
+                  if (t.isEmpty) return const Iterable<Item>.empty();
+                  return items.where((i) => i.name.toLowerCase().contains(t));
+                },
+                onSelected: (i) => setState(() {
+                  existing = i;
+                  nameC.text = i.name;
+                  qtyC.text = formatQtyNumberLocal(i.defaultRestockQty);
+                }),
+                fieldViewBuilder: (context, controller, focus, _) {
+                  controller.addListener(() {
+                    nameC.text = controller.text;
+                    final m = matchFor(controller.text);
+                    if (m?.id != existing?.id) setState(() => existing = m);
+                  });
+                  return TextField(
+                    controller: controller,
+                    focusNode: focus,
+                    autofocus: true,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(
+                      labelText: 'Item name',
+                      helperText: 'Pick an existing item or type a new one',
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: qtyC,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText:
+                      'Quantity (${(existing?.baseUnit ?? unit).label})',
+                ),
+              ),
+              if (existing == null && nameC.text.trim().isNotEmpty) ...[
+                const SizedBox(height: 12),
+                DropdownButtonFormField<BaseUnit>(
+                  initialValue: unit,
+                  decoration: const InputDecoration(labelText: 'Unit'),
+                  items: [
+                    for (final u in BaseUnit.values)
+                      DropdownMenuItem(value: u, child: Text(u.label)),
+                  ],
+                  onChanged: (v) => setState(() => unit = v ?? unit),
+                ),
+              ],
+            ],
+          ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Add')),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Add'),
+            ),
           ],
         ),
       ),
     );
+    final name = nameC.text.trim();
     final qty = parseDecimal(qtyC.text);
+    nameC.dispose();
     qtyC.dispose();
-    if (ok == true && selected != null && qty != null && qty > 0) {
-      await ref.read(shoppingRepositoryProvider).addManual(selected!.id, qty);
-    }
+    if (ok != true || name.isEmpty || qty == null || qty <= 0) return;
+    var item = existing ?? matchFor(name);
+    final id =
+        item?.id ??
+        await pantry.addItem(
+          name: name,
+          pantrySection: 'Pantry',
+          financeCategory: FinanceCategory.groceriesFood,
+          baseUnit: unit,
+        );
+    await ref
+        .read(shoppingRepositoryProvider)
+        .addManual(id, qty);
   }
 
-  Future<void> _checkout(BuildContext context, WidgetRef ref, CartComparison cart) async {
+  Future<void> _openArchive(BuildContext context, WidgetRef ref) =>
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => const _ArchiveSheet(),
+      );
+
+  Future<void> _checkout(
+    BuildContext context,
+    WidgetRef ref,
+    CartComparison cart,
+  ) async {
     final checked = cart.lines.where((l) => l.row.isChecked).toList();
     if (checked.isEmpty) {
       showSnack(context, 'Tick the items you bought first.');
@@ -121,11 +229,86 @@ class ShoppingScreen extends ConsumerWidget {
     final logged = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => CheckoutSheet(lines: checked, initialStoreId: cart.cheapest?.store.id),
+      builder: (_) => CheckoutSheet(
+        lines: checked,
+        initialStoreId: cart.cheapest?.store.id,
+      ),
     );
     if (logged == true && context.mounted) {
       showSnack(context, 'Purchase logged and stock updated.');
     }
+  }
+}
+
+class _ArchiveSheet extends ConsumerWidget {
+  const _ArchiveSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final repo = ref.read(shoppingRepositoryProvider);
+    final rows = ref.watch(archivedShoppingProvider).value ?? const [];
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.7,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Archived (${rows.length})',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                  if (rows.isNotEmpty)
+                    TextButton(
+                      onPressed: repo.clearArchive,
+                      child: const Text('Clear all'),
+                    ),
+                ],
+              ),
+            ),
+            if (rows.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(32),
+                child: Text(
+                  'Bought items you archive appear here.',
+                  style: TextStyle(color: CornucopiaColors.mutedInk),
+                ),
+              )
+            else
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final a in rows)
+                      ListTile(
+                        title: Text(
+                          '${a.item.name} - ${formatQty(a.row.neededQty, a.item.baseUnit)}',
+                        ),
+                        subtitle: Text(
+                          a.row.archivedAt == null
+                              ? ''
+                              : '${a.row.archivedAt!.day.toString().padLeft(2, '0')}/${a.row.archivedAt!.month.toString().padLeft(2, '0')}/${a.row.archivedAt!.year}',
+                        ),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.unarchive_outlined),
+                          tooltip: 'Back to list',
+                          onPressed: () => repo.unarchive(a.row.id),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -139,7 +322,11 @@ class _CartList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final groups = <(String, Widget?, ListSource)>[
-      ('Auto-Restock', const StatusPill('(Low Stock)', tone: PillTone.gold), ListSource.lowStockAuto),
+      (
+        'Auto-Restock',
+        const StatusPill('(Low Stock)', tone: PillTone.gold),
+        ListSource.lowStockAuto,
+      ),
       ('From Recipes', null, ListSource.recipeMissing),
       ('Manual', null, ListSource.manual),
     ];
@@ -151,18 +338,29 @@ class _CartList extends ConsumerWidget {
           if (cart.lines.any((l) => l.row.source == source)) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
-              child: Row(children: [
-                Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                if (pill != null) ...[const SizedBox(width: 8), pill],
-              ]),
+              child: Row(
+                children: [
+                  Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  if (pill != null) ...[const SizedBox(width: 8), pill],
+                ],
+              ),
             ),
             Card(
-              child: Column(children: [
-                for (final (i, line) in cart.lines.where((l) => l.row.source == source).indexed) ...[
-                  if (i > 0) const Divider(),
-                  _CartRow(line: line),
+              child: Column(
+                children: [
+                  for (final (i, line)
+                      in cart.lines
+                          .where((l) => l.row.source == source)
+                          .indexed) ...[
+                    if (i > 0) const Divider(),
+                    _CartRow(line: line),
+                  ],
                 ],
-              ]),
+              ),
             ),
           ],
       ],
@@ -181,11 +379,17 @@ class _CheapestBanner extends StatelessWidget {
       return const Card(
         child: Padding(
           padding: EdgeInsets.all(16),
-          child: Row(children: [
-            Icon(Icons.info_outline, color: CornucopiaColors.gold),
-            SizedBox(width: 12),
-            Expanded(child: Text('Log store prices on item pages to see which supermarket is cheapest.')),
-          ]),
+          child: Row(
+            children: [
+              Icon(Icons.info_outline, color: CornucopiaColors.gold),
+              SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Log store prices on item pages to see which supermarket is cheapest.',
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -201,30 +405,64 @@ class _CheapestBanner extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Cheapest Store: ${best.store.displayName}',
-                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
-                const SizedBox(height: 4),
-                Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
-                  Text(formatEur(best.total),
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-                  if (cart.savings != null && cart.savings! > 0.004)
-                    StatusPill('Save ${formatEur(cart.savings!)}', tone: PillTone.sage),
-                ]),
-                if (best.estimatedLines > 0)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text('${best.estimatedLines} item(s) estimated',
-                        style: const TextStyle(color: CornucopiaColors.mutedInk, fontSize: 12)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Cheapest Store: ${best.store.displayName}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 15,
+                    ),
                   ),
-              ]),
+                  const SizedBox(height: 4),
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    children: [
+                      Text(
+                        formatEur(best.total),
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.w800),
+                      ),
+                      if (cart.savings != null && cart.savings! > 0.004)
+                        StatusPill(
+                          'Save ${formatEur(cart.savings!)}',
+                          tone: PillTone.sage,
+                        ),
+                    ],
+                  ),
+                  if (best.estimatedLines > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        '${best.estimatedLines} item(s) estimated',
+                        style: const TextStyle(
+                          color: CornucopiaColors.mutedInk,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
             if (second != null)
-              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text(second.store.displayName, style: const TextStyle(color: CornucopiaColors.mutedInk)),
-                Text(formatEur(second.total),
-                    style: const TextStyle(color: CornucopiaColors.mutedInk, fontSize: 20)),
-              ]),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    second.store.displayName,
+                    style: const TextStyle(color: CornucopiaColors.mutedInk),
+                  ),
+                  Text(
+                    formatEur(second.total),
+                    style: const TextStyle(
+                      color: CornucopiaColors.mutedInk,
+                      fontSize: 20,
+                    ),
+                  ),
+                ],
+              ),
           ],
         ),
       ),
@@ -253,54 +491,87 @@ class _CartRow extends ConsumerWidget {
         final row = line.row;
         await repo.remove(row.id);
         if (!context.mounted) return;
-        showSnack(context, '${line.item.name} removed', undo: () => repo.restore(row));
+        showSnack(
+          context,
+          '${line.item.name} removed',
+          undo: () => repo.restore(row),
+        );
       },
       child: InkWell(
         onTap: () => repo.setChecked(line.row.id, !line.row.isChecked),
         onLongPress: () => _editQty(context, repo),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: Row(children: [
-            Checkbox(value: line.row.isChecked, onChanged: (v) => repo.setChecked(line.row.id, v ?? false)),
-            Expanded(
-              child: Text(
-                '${line.item.name} - ${formatQty(line.row.neededQty, line.item.baseUnit)}',
-                style: TextStyle(
-                  fontSize: 16,
-                  decoration: line.row.isChecked ? TextDecoration.lineThrough : null,
-                  color: line.row.isChecked ? CornucopiaColors.mutedInk : CornucopiaColors.ink,
+          child: Row(
+            children: [
+              Checkbox(
+                value: line.row.isChecked,
+                onChanged: (v) => repo.setChecked(line.row.id, v ?? false),
+              ),
+              Expanded(
+                child: Text(
+                  '${line.item.name} - ${formatQty(line.row.neededQty, line.item.baseUnit)}',
+                  style: TextStyle(
+                    fontSize: 16,
+                    decoration: line.row.isChecked
+                        ? TextDecoration.lineThrough
+                        : null,
+                    color: line.row.isChecked
+                        ? CornucopiaColors.mutedInk
+                        : CornucopiaColors.ink,
+                  ),
                 ),
               ),
-            ),
-            InkWell(
-              borderRadius: BorderRadius.circular(8),
-              onTap: () => _editPrice(context, repo),
-              child: Padding(
-                padding: const EdgeInsets.all(6),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text(price == null ? 'Add price' : formatEur(price),
-                        style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: price == null ? CornucopiaColors.mutedInk : CornucopiaColors.ink)),
-                    const SizedBox(width: 4),
-                    const Icon(Icons.edit_outlined, size: 14, color: CornucopiaColors.mutedInk),
-                  ]),
-                  if (line.showStoreBadge) ...[
-                    const SizedBox(height: 4),
-                    StatusPill(line.bestStore!.displayName, tone: PillTone.sage),
-                  ],
-                ]),
+              InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => _editPrice(context, repo),
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            price == null ? 'Add price' : formatEur(price),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: price == null
+                                  ? CornucopiaColors.mutedInk
+                                  : CornucopiaColors.ink,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(
+                            Icons.edit_outlined,
+                            size: 14,
+                            color: CornucopiaColors.mutedInk,
+                          ),
+                        ],
+                      ),
+                      if (line.showStoreBadge) ...[
+                        const SizedBox(height: 4),
+                        StatusPill(
+                          line.bestStore!.displayName,
+                          tone: PillTone.sage,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ]),
+            ],
+          ),
         ),
       ),
     );
   }
 
   Future<void> _editQty(BuildContext context, ShoppingRepository repo) async {
-    final c = TextEditingController(text: formatQtyNumberLocal(line.row.neededQty));
+    final c = TextEditingController(
+      text: formatQtyNumberLocal(line.row.neededQty),
+    );
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
@@ -312,8 +583,14 @@ class _CartRow extends ConsumerWidget {
           decoration: InputDecoration(suffixText: line.item.baseUnit.label),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Save')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Save'),
+          ),
         ],
       ),
     );
@@ -323,7 +600,9 @@ class _CartRow extends ConsumerWidget {
   }
 
   Future<void> _editPrice(BuildContext context, ShoppingRepository repo) async {
-    final c = TextEditingController(text: line.displayPrice?.toStringAsFixed(2) ?? '');
+    final c = TextEditingController(
+      text: line.displayPrice?.toStringAsFixed(2) ?? '',
+    );
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
@@ -335,8 +614,14 @@ class _CartRow extends ConsumerWidget {
           decoration: const InputDecoration(prefixText: '€ '),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Save')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Save'),
+          ),
         ],
       ),
     );

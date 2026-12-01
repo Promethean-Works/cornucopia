@@ -42,7 +42,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 3;
 
   static const _seedSupermarkets = <(String, String, String)>[
     ('continente', 'Continente', '#E30613'),
@@ -66,6 +66,14 @@ class AppDatabase extends _$AppDatabase {
                 ),
             ]);
           });
+        },
+        onUpgrade: (m, from, to) async {
+          // v2 briefly shipped multiple shopping lists; that was dropped, its
+          // leftover table/column are harmless and left in place.
+          if (from < 3) {
+            await m.addColumn(
+                shoppingListItems, shoppingListItems.archivedAt);
+          }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');

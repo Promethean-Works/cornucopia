@@ -105,8 +105,14 @@ final recipeMatchProvider = StreamProvider.family<RecipeMatch?, int>(
   (ref, id) => ref.watch(recipeRepositoryProvider).watchRecipe(id),
 );
 
+final archivedShoppingProvider = StreamProvider<List<ArchivedLine>>(
+  (ref) => ref.watch(shoppingRepositoryProvider).watchArchived(),
+);
+
 final cartProvider = StreamProvider<CartComparison>(
-  (ref) => ref.watch(shoppingRepositoryProvider).watchCartComparison(),
+  (ref) => ref
+      .watch(shoppingRepositoryProvider)
+      .watchCartComparison(),
 );
 
 /// First day of the month shown on the ledger screen.
