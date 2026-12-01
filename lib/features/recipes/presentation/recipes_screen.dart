@@ -45,12 +45,19 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
           onSelected: (f) => setState(() => _filter = f),
           itemBuilder: (_) => const [
             PopupMenuItem(value: RecipeFilter.all, child: Text('All recipes')),
-            PopupMenuItem(value: RecipeFilter.cookable, child: Text('Cookable now (100%)')),
-            PopupMenuItem(value: RecipeFilter.expiring, child: Text('Uses expiring items')),
+            PopupMenuItem(
+              value: RecipeFilter.cookable,
+              child: Text('Cookable now (100%)'),
+            ),
+            PopupMenuItem(
+              value: RecipeFilter.expiring,
+              child: Text('Uses expiring items'),
+            ),
           ],
         ),
       ],
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'fab_recipes',
         onPressed: () => context.push('/recipes/new'),
         icon: const Icon(Icons.add),
         label: const Text('New recipe'),
@@ -66,16 +73,20 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                   hintText: 'Search recipes',
                   prefixIcon: Icon(Icons.search),
                 ),
-                onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+                onChanged: (v) =>
+                    setState(() => _query = v.trim().toLowerCase()),
               ),
             ),
           Expanded(
             child: recipes.when(
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('Could not load recipes: $e')),
+              error: (e, _) =>
+                  Center(child: Text('Could not load recipes: $e')),
               data: (all) {
                 final visible = all.where((m) {
-                  if (_query.isNotEmpty && !m.recipe.title.toLowerCase().contains(_query)) return false;
+                  if (_query.isNotEmpty &&
+                      !m.recipe.title.toLowerCase().contains(_query))
+                    return false;
                   return switch (_filter) {
                     RecipeFilter.all => true,
                     RecipeFilter.cookable => m.matchPercentage == 100,
@@ -119,18 +130,20 @@ class _RecipeCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Stack(children: [
-              RecipeImage(path: r.imagePath),
-              Positioned(
-                left: 12,
-                top: 12,
-                child: RecipeMatchPill(
-                  percent: match.matchPercentage,
-                  inStock: match.inStockIngredients,
-                  total: match.totalIngredients,
+            Stack(
+              children: [
+                RecipeImage(path: r.imagePath),
+                Positioned(
+                  left: 12,
+                  top: 12,
+                  child: RecipeMatchPill(
+                    percent: match.matchPercentage,
+                    inStock: match.inStockIngredients,
+                    total: match.totalIngredients,
+                  ),
                 ),
-              ),
-            ]),
+              ],
+            ),
             Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -139,7 +152,10 @@ class _RecipeCard extends ConsumerWidget {
                   Text(r.title, style: Theme.of(context).textTheme.titleLarge),
                   if (match.usesExpiringSoon) ...[
                     const SizedBox(height: 8),
-                    const StatusPill('Uses Expiring Items', tone: PillTone.terracotta),
+                    const StatusPill(
+                      'Uses Expiring Items',
+                      tone: PillTone.terracotta,
+                    ),
                   ],
                   const SizedBox(height: 10),
                   Wrap(
@@ -148,7 +164,10 @@ class _RecipeCard extends ConsumerWidget {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       _Meta(icon: Icons.schedule, text: '${r.prepMinutes} min'),
-                      _Meta(icon: Icons.euro, text: '${formatEur(match.costPerServing)} / serving'),
+                      _Meta(
+                        icon: Icons.euro,
+                        text: '${formatEur(match.costPerServing)} / serving',
+                      ),
                     ],
                   ),
                   if (match.missingCount > 0) ...[
@@ -157,11 +176,18 @@ class _RecipeCard extends ConsumerWidget {
                       alignment: Alignment.centerRight,
                       child: OutlinedButton.icon(
                         icon: const Icon(Icons.add),
-                        label: Text('Add Missing (${match.missingCount}) to List'),
+                        label: Text(
+                          'Add Missing (${match.missingCount}) to List',
+                        ),
                         onPressed: () async {
-                          final n = await ref.read(recipeRepositoryProvider).addMissingToShoppingList(r.id);
+                          final n = await ref
+                              .read(recipeRepositoryProvider)
+                              .addMissingToShoppingList(r.id);
                           if (context.mounted) {
-                            showSnack(context, 'Added $n ingredient${n == 1 ? '' : 's'} to your shopping list.');
+                            showSnack(
+                              context,
+                              'Added $n ingredient${n == 1 ? '' : 's'} to your shopping list.',
+                            );
                           }
                         },
                       ),
@@ -183,9 +209,15 @@ class _Meta extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 18, color: CornucopiaColors.mutedInk),
-        const SizedBox(width: 6),
-        Text(text, style: const TextStyle(color: CornucopiaColors.ink, fontSize: 15)),
-      ]);
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 18, color: CornucopiaColors.mutedInk),
+      const SizedBox(width: 6),
+      Text(
+        text,
+        style: const TextStyle(color: CornucopiaColors.ink, fontSize: 15),
+      ),
+    ],
+  );
 }

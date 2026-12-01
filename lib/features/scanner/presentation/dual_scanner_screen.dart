@@ -23,8 +23,10 @@ class DualScannerScreen extends ConsumerStatefulWidget {
 class _DualScannerScreenState extends ConsumerState<DualScannerScreen>
     with SingleTickerProviderStateMixin {
   final _controller = MobileScannerController();
-  late final AnimationController _laser =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..repeat(reverse: true);
+  late final AnimationController _laser = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  )..repeat(reverse: true);
 
   ScanMode _mode = ScanMode.barcode;
   bool _busy = false; // a lookup / OCR run is in progress
@@ -38,7 +40,10 @@ class _DualScannerScreenState extends ConsumerState<DualScannerScreen>
 
   Future<void> _onDetect(BarcodeCapture capture) async {
     if (_mode != ScanMode.barcode || _busy) return;
-    final code = capture.barcodes.map((b) => b.rawValue).whereType<String>().firstOrNull;
+    final code = capture.barcodes
+        .map((b) => b.rawValue)
+        .whereType<String>()
+        .firstOrNull;
     if (code == null) return;
     setState(() => _busy = true);
     HapticFeedback.mediumImpact();
@@ -74,12 +79,20 @@ class _DualScannerScreenState extends ConsumerState<DualScannerScreen>
     setState(() => _busy = true);
     try {
       await _controller.stop(); // free the camera for the system capture UI
-      final picked = await ImagePicker().pickImage(source: source, imageQuality: 95);
+      final picked = await ImagePicker().pickImage(
+        source: source,
+        imageQuality: 95,
+      );
       if (picked == null) return;
-      final parsed = await ref.read(receiptOcrServiceProvider).scanImage(picked.path);
+      final parsed = await ref
+          .read(receiptOcrServiceProvider)
+          .scanImage(picked.path);
       if (!mounted) return;
       if (parsed.lines.isEmpty) {
-        showSnack(context, 'No line items found. Try a flatter, brighter photo of the receipt.');
+        showSnack(
+          context,
+          'No line items found. Try a flatter, brighter photo of the receipt.',
+        );
         return;
       }
       await context.push('/scan/review', extra: parsed);
@@ -90,7 +103,9 @@ class _DualScannerScreenState extends ConsumerState<DualScannerScreen>
         setState(() => _busy = false);
         try {
           await _controller.start();
-        } catch (_) {/* camera unavailable; errorBuilder shows why */}
+        } catch (_) {
+          /* camera unavailable; errorBuilder shows why */
+        }
       }
     }
   }
@@ -142,32 +157,48 @@ class _DualScannerScreenState extends ConsumerState<DualScannerScreen>
                 color: Colors.black.withValues(alpha: 0.45),
                 borderRadius: BorderRadius.circular(32),
               ),
-              child: Row(children: [
-                IconButton(
-                  icon: const Icon(Icons.close, color: Colors.white),
-                  tooltip: 'Close',
-                  onPressed: () => context.pop(),
-                ),
-                const Expanded(
-                  child: Text('Cornucopia',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w600)),
-                ),
-                ValueListenableBuilder(
-                  valueListenable: _controller,
-                  builder: (_, state, _) => IconButton(
-                    tooltip: 'Flash',
-                    icon: Icon(
-                      state.torchState == TorchState.on ? Icons.flash_on : Icons.flash_off,
-                      color: Colors.white,
-                    ),
-                    onPressed: state.torchState == TorchState.unavailable ? null : _controller.toggleTorch,
+              child: Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.close, color: Colors.white),
+                    tooltip: 'Close',
+                    onPressed: () => context.pop(),
                   ),
-                ),
-              ]),
+                  const Expanded(
+                    child: Text(
+                      'Cornucopia',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  ValueListenableBuilder(
+                    valueListenable: _controller,
+                    builder: (_, state, _) => IconButton(
+                      tooltip: 'Flash',
+                      icon: Icon(
+                        state.torchState == TorchState.on
+                            ? Icons.flash_on
+                            : Icons.flash_off,
+                        color: Colors.white,
+                      ),
+                      onPressed: state.torchState == TorchState.unavailable
+                          ? null
+                          : _controller.toggleTorch,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          if (_busy) const ColoredBox(color: Color(0x66000000), child: Center(child: CircularProgressIndicator())),
+          if (_busy)
+            const ColoredBox(
+              color: Color(0x66000000),
+              child: Center(child: CircularProgressIndicator()),
+            ),
           // Bottom panel.
           Positioned(
             left: 0,
@@ -210,65 +241,91 @@ class _BottomPanel extends StatelessWidget {
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            SegmentedButton<ScanMode>(
-              showSelectedIcon: false,
-              style: SegmentedButton.styleFrom(
-                foregroundColor: CornucopiaColors.canvas,
-                selectedForegroundColor: CornucopiaColors.primary,
-                selectedBackgroundColor: const Color(0xFFE9E2D3),
-                side: BorderSide.none,
-                backgroundColor: Colors.black26,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SegmentedButton<ScanMode>(
+                showSelectedIcon: false,
+                style: SegmentedButton.styleFrom(
+                  foregroundColor: CornucopiaColors.canvas,
+                  selectedForegroundColor: CornucopiaColors.primary,
+                  selectedBackgroundColor: const Color(0xFFE9E2D3),
+                  side: BorderSide.none,
+                  backgroundColor: Colors.black26,
+                ),
+                segments: const [
+                  ButtonSegment(
+                    value: ScanMode.barcode,
+                    label: Text('Barcode'),
+                    icon: Icon(Icons.qr_code_scanner),
+                  ),
+                  ButtonSegment(
+                    value: ScanMode.receipt,
+                    label: Text('Receipt OCR'),
+                    icon: Icon(Icons.receipt_long),
+                  ),
+                ],
+                selected: {mode},
+                onSelectionChanged: (s) => onMode(s.first),
               ),
-              segments: const [
-                ButtonSegment(value: ScanMode.barcode, label: Text('Barcode'), icon: Icon(Icons.qr_code_scanner)),
-                ButtonSegment(value: ScanMode.receipt, label: Text('Receipt OCR'), icon: Icon(Icons.receipt_long)),
-              ],
-              selected: {mode},
-              onSelectionChanged: (s) => onMode(s.first),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              height: 84,
-              child: mode == ScanMode.barcode
-                  ? const Center(
-                      child: Text('Point the camera at a product barcode',
-                          style: TextStyle(color: Colors.white70)),
-                    )
-                  : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      const SizedBox(width: 56),
-                      const SizedBox(width: 32),
-                      GestureDetector(
-                        onTap: onShutter,
-                        child: Container(
-                          width: 76,
-                          height: 76,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(color: CornucopiaColors.canvas, width: 4),
-                          ),
-                          padding: const EdgeInsets.all(6),
-                          child: const DecoratedBox(
-                            decoration: BoxDecoration(shape: BoxShape.circle, color: Color(0xFFE9E2D3)),
-                            child: Icon(Icons.photo_camera, color: CornucopiaColors.primary, size: 30),
-                          ),
+              const SizedBox(height: 16),
+              SizedBox(
+                height: 84,
+                child: mode == ScanMode.barcode
+                    ? const Center(
+                        child: Text(
+                          'Point the camera at a product barcode',
+                          style: TextStyle(color: Colors.white70),
                         ),
+                      )
+                    : Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const SizedBox(width: 56),
+                          const SizedBox(width: 32),
+                          GestureDetector(
+                            onTap: onShutter,
+                            child: Container(
+                              width: 76,
+                              height: 76,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: CornucopiaColors.canvas,
+                                  width: 4,
+                                ),
+                              ),
+                              padding: const EdgeInsets.all(6),
+                              child: const DecoratedBox(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Color(0xFFE9E2D3),
+                                ),
+                                child: Icon(
+                                  Icons.photo_camera,
+                                  color: CornucopiaColors.primary,
+                                  size: 30,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 32),
+                          IconButton.filledTonal(
+                            iconSize: 26,
+                            tooltip: 'Pick from gallery',
+                            style: IconButton.styleFrom(
+                              backgroundColor: Colors.white12,
+                              foregroundColor: CornucopiaColors.canvas,
+                              fixedSize: const Size(56, 56),
+                            ),
+                            icon: const Icon(Icons.photo_library_outlined),
+                            onPressed: onGallery,
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 32),
-                      IconButton.filledTonal(
-                        iconSize: 26,
-                        tooltip: 'Pick from gallery',
-                        style: IconButton.styleFrom(
-                          backgroundColor: Colors.white12,
-                          foregroundColor: CornucopiaColors.canvas,
-                          fixedSize: const Size(56, 56),
-                        ),
-                        icon: const Icon(Icons.photo_library_outlined),
-                        onPressed: onGallery,
-                      ),
-                    ]),
-            ),
-          ]),
+              ),
+            ],
+          ),
         ),
       ),
     );

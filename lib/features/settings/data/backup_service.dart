@@ -30,7 +30,10 @@ class BackupService {
 
   Future<void> exportDatabase() async {
     final dir = await getTemporaryDirectory();
-    final path = p.join(dir.path, 'cornucopia_backup_${_stamp.format(DateTime.now())}.sqlite');
+    final path = p.join(
+      dir.path,
+      'cornucopia_backup_${_stamp.format(DateTime.now())}.sqlite',
+    );
     final f = File(path);
     if (await f.exists()) await f.delete();
     // VACUUM INTO writes a consistent, WAL-free copy of the live database.
@@ -50,7 +53,12 @@ class BackupService {
           .select("SELECT name FROM sqlite_master WHERE type='table'")
           .map((r) => r['name'] as String)
           .toSet();
-      const required = {'items', 'stock_batches', 'purchase_logs', 'supermarkets'};
+      const required = {
+        'items',
+        'stock_batches',
+        'purchase_logs',
+        'supermarkets',
+      };
       if (!tables.containsAll(required)) {
         throw const FormatException('This file is not a Cornucopia backup.');
       }
@@ -78,12 +86,13 @@ class BackupService {
   Future<int> exportPricePack() async {
     final stores = {for (final s in await _db.allSupermarkets()) s.id: s};
     final items = {for (final i in await _pantry.allItems()) i.id: i};
-    final obs = await (_db.select(_db.priceObservations)
-          ..orderBy([(o) => OrderingTerm.asc(o.observedAt)]))
-        .get();
+    final obs = await (_db.select(
+      _db.priceObservations,
+    )..orderBy([(o) => OrderingTerm.asc(o.observedAt)])).get();
     final entries = <Map<String, dynamic>>[
       for (final o in obs)
-        if (stores[o.supermarketId] != null && (o.itemId == null || items[o.itemId] != null))
+        if (stores[o.supermarketId] != null &&
+            (o.itemId == null || items[o.itemId] != null))
           {
             'barcode': o.barcode ?? items[o.itemId]?.barcode,
             'item_name': items[o.itemId]?.name,
@@ -103,8 +112,15 @@ class BackupService {
       'observations': entries,
     };
     final dir = await getTemporaryDirectory();
-    final file = File(p.join(dir.path, 'cornucopia_prices_${_stamp.format(DateTime.now())}.json'));
-    await file.writeAsString(const JsonEncoder.withIndent('  ').convert(payload));
+    final file = File(
+      p.join(
+        dir.path,
+        'cornucopia_prices_${_stamp.format(DateTime.now())}.json',
+      ),
+    );
+    await file.writeAsString(
+      const JsonEncoder.withIndent('  ').convert(payload),
+    );
     await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
     return entries.length;
   }
@@ -120,7 +136,9 @@ class BackupService {
     } catch (_) {
       throw const FormatException('This file is not valid JSON.');
     }
-    if (decoded is! Map || decoded['type'] != 'cornucopia_price_pack' || decoded['observations'] is! List) {
+    if (decoded is! Map ||
+        decoded['type'] != 'cornucopia_price_pack' ||
+        decoded['observations'] is! List) {
       throw const FormatException('This file is not a Cornucopia price pack.');
     }
     return importPricePackJson(decoded.cast<String, dynamic>());
@@ -139,7 +157,11 @@ class BackupService {
         final packQty = (raw['pack_qty'] as num?)?.toDouble();
         final price = (raw['price_paid'] as num?)?.toDouble();
         final observedAt = DateTime.tryParse('${raw['observed_at']}');
-        if (store == null || packQty == null || packQty <= 0 || price == null || observedAt == null) {
+        if (store == null ||
+            packQty == null ||
+            packQty <= 0 ||
+            price == null ||
+            observedAt == null) {
           skipped++;
           continue;
         }
@@ -148,8 +170,10 @@ class BackupService {
         final name = (raw['item_name'] as String?)?.trim();
 
         Item? item;
-        if (barcode != null && barcode.isNotEmpty) item = await _pantry.findByBarcode(barcode);
-        if (item == null && name != null && name.isNotEmpty) item = await _pantry.findByName(name);
+        if (barcode != null && barcode.isNotEmpty)
+          item = await _pantry.findByBarcode(barcode);
+        if (item == null && name != null && name.isNotEmpty)
+          item = await _pantry.findByName(name);
         if (item == null) {
           if (name == null || name.isEmpty) {
             skipped++;
@@ -162,16 +186,20 @@ class BackupService {
             baseUnit: unit,
             barcode: barcode,
           );
-          item = await (_db.select(_db.items)..where((i) => i.id.equals(id))).getSingle();
+          item = await (_db.select(
+            _db.items,
+          )..where((i) => i.id.equals(id))).getSingle();
         }
 
-        final duplicate = await (_db.select(_db.priceObservations)
-              ..where((o) =>
-                  o.itemId.equals(item!.id) &
-                  o.supermarketId.equals(store.id) &
-                  o.observedAt.equals(observedAt) &
-                  o.pricePaid.equals(price)))
-            .getSingleOrNull();
+        final duplicate =
+            await (_db.select(_db.priceObservations)..where(
+                  (o) =>
+                      o.itemId.equals(item!.id) &
+                      o.supermarketId.equals(store.id) &
+                      o.observedAt.equals(observedAt) &
+                      o.pricePaid.equals(price),
+                ))
+                .getSingleOrNull();
         if (duplicate != null) {
           skipped++;
           continue;

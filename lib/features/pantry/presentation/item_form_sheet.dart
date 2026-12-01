@@ -28,12 +28,14 @@ class ItemFormPrefill {
 
 /// Bottom sheet to add a pantry item, optionally with an initial stock batch.
 /// Resolves to the new item id, or null if dismissed.
-Future<int?> showItemFormSheet(BuildContext context, {ItemFormPrefill? prefill}) =>
-    showModalBottomSheet<int>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => ItemFormSheet(prefill: prefill),
-    );
+Future<int?> showItemFormSheet(
+  BuildContext context, {
+  ItemFormPrefill? prefill,
+}) => showModalBottomSheet<int>(
+  context: context,
+  isScrollControlled: true,
+  builder: (_) => ItemFormSheet(prefill: prefill),
+);
 
 class ItemFormSheet extends ConsumerStatefulWidget {
   const ItemFormSheet({super.key, this.prefill});
@@ -47,13 +49,17 @@ class _ItemFormSheetState extends ConsumerState<ItemFormSheet> {
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.prefill?.name);
   late final _qty = TextEditingController(
-      text: widget.prefill?.packQty == null ? '' : formatQtyNumber(widget.prefill!.packQty!));
+    text: widget.prefill?.packQty == null
+        ? ''
+        : formatQtyNumber(widget.prefill!.packQty!),
+  );
   final _price = TextEditingController();
   final _min = TextEditingController(text: '0');
   final _restock = TextEditingController(text: '1');
 
   late String _section = widget.prefill?.section ?? 'Pantry';
-  late FinanceCategory _category = widget.prefill?.category ?? FinanceCategory.groceriesFood;
+  late FinanceCategory _category =
+      widget.prefill?.category ?? FinanceCategory.groceriesFood;
   late BaseUnit _unit = widget.prefill?.unit ?? BaseUnit.g;
   bool _autoRestock = false;
   DateTime? _expires;
@@ -79,7 +85,8 @@ class _ItemFormSheetState extends ConsumerState<ItemFormSheet> {
     final repo = ref.read(pantryRepositoryProvider);
     try {
       if (await repo.findByName(_name.text) != null) {
-        if (mounted) showSnack(context, 'An item with this name already exists.');
+        if (mounted)
+          showSnack(context, 'An item with this name already exists.');
         return;
       }
       final id = await repo.addItem(
@@ -128,30 +135,41 @@ class _ItemFormSheetState extends ConsumerState<ItemFormSheet> {
                 validator: (v) => (v ?? '').trim().isEmpty ? 'Required' : null,
               ),
               const SizedBox(height: 12),
-              Row(children: [
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    initialValue: _section,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Section'),
-                    items: [for (final s in pantrySections) DropdownMenuItem(value: s, child: Text(s))],
-                    onChanged: (v) => setState(() => _section = v!),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _section,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Section'),
+                      items: [
+                        for (final s in pantrySections)
+                          DropdownMenuItem(value: s, child: Text(s)),
+                      ],
+                      onChanged: (v) => setState(() => _section = v!),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: DropdownButtonFormField<FinanceCategory>(
-                    initialValue: _category,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Category'),
-                    items: [
-                      for (final c in FinanceCategory.values)
-                        DropdownMenuItem(value: c, child: Text(c.label, overflow: TextOverflow.ellipsis)),
-                    ],
-                    onChanged: (v) => setState(() => _category = v!),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: DropdownButtonFormField<FinanceCategory>(
+                      initialValue: _category,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Category'),
+                      items: [
+                        for (final c in FinanceCategory.values)
+                          DropdownMenuItem(
+                            value: c,
+                            child: Text(
+                              c.label,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: (v) => setState(() => _category = v!),
+                    ),
                   ),
-                ),
-              ]),
+                ],
+              ),
               const SizedBox(height: 16),
               SegmentedButton<BaseUnit>(
                 segments: const [
@@ -163,36 +181,56 @@ class _ItemFormSheetState extends ConsumerState<ItemFormSheet> {
                 onSelectionChanged: (s) => setState(() => _unit = s.first),
               ),
               const SizedBox(height: 20),
-              Text('Initial stock (optional)', style: Theme.of(context).textTheme.titleSmall),
+              Text(
+                'Initial stock (optional)',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
               const SizedBox(height: 8),
-              Row(children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _qty,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(labelText: 'Quantity (${_unit.label})'),
-                    validator: (v) => _positive(v, required: false),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _qty,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: 'Quantity (${_unit.label})',
+                      ),
+                      validator: (v) => _positive(v, required: false),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextFormField(
-                    controller: _price,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(labelText: 'Price paid', prefixText: '€ '),
-                    validator: (v) => _positive(v, required: false),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _price,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Price paid',
+                        prefixText: '€ ',
+                      ),
+                      validator: (v) => _positive(v, required: false),
+                    ),
                   ),
-                ),
-              ]),
+                ],
+              ),
               const SizedBox(height: 8),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.event_outlined),
-                title: Text(_expires == null ? 'No expiry date' : 'Expires ${formatDate(_expires!)}'),
+                title: Text(
+                  _expires == null
+                      ? 'No expiry date'
+                      : 'Expires ${formatDate(_expires!)}',
+                ),
                 trailing: _expires == null
                     ? null
                     : IconButton(
-                        icon: const Icon(Icons.clear), onPressed: () => setState(() => _expires = null)),
+                        icon: const Icon(Icons.clear),
+                        onPressed: () => setState(() => _expires = null),
+                      ),
                 onTap: () async {
                   final d = await pickFutureDate(context, initial: _expires);
                   if (d != null) setState(() => _expires = d);
@@ -202,29 +240,41 @@ class _ItemFormSheetState extends ConsumerState<ItemFormSheet> {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Auto-restock when low'),
-                subtitle: const Text('Adds to the shopping list below the minimum'),
+                subtitle: const Text(
+                  'Adds to the shopping list below the minimum',
+                ),
                 value: _autoRestock,
                 onChanged: (v) => setState(() => _autoRestock = v),
               ),
-              Row(children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _min,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(labelText: 'Minimum (${_unit.label})'),
-                    validator: _positive,
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _min,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: 'Minimum (${_unit.label})',
+                      ),
+                      validator: _positive,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextFormField(
-                    controller: _restock,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(labelText: 'Restock by (${_unit.label})'),
-                    validator: _positive,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _restock,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: 'Restock by (${_unit.label})',
+                      ),
+                      validator: _positive,
+                    ),
                   ),
-                ),
-              ]),
+                ],
+              ),
               const SizedBox(height: 24),
               SizedBox(
                 width: double.infinity,
@@ -244,7 +294,6 @@ class _ItemFormSheetState extends ConsumerState<ItemFormSheet> {
 /// Plain number for a text field: `750`, `0.5`.
 String formatQtyNumber(double v) =>
     (v - v.roundToDouble()).abs() < 1e-9 ? v.round().toString() : v.toString();
-
 
 /// Bottom sheet to edit an existing item's details. The base unit is fixed
 /// because stock, prices and recipes are all stored in it.
@@ -291,12 +340,14 @@ class _EditItemSheetState extends ConsumerState<EditItemSheet> {
         return;
       }
       final barcode = _barcode.text.trim();
-      await repo.updateItem(widget.item.copyWith(
-        name: _name.text.trim(),
-        barcode: Value(barcode.isEmpty ? null : barcode),
-        pantrySection: _section,
-        financeCategory: _category,
-      ));
+      await repo.updateItem(
+        widget.item.copyWith(
+          name: _name.text.trim(),
+          barcode: Value(barcode.isEmpty ? null : barcode),
+          pantrySection: _section,
+          financeCategory: _category,
+        ),
+      );
       if (mounted) Navigator.pop(context);
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -306,61 +357,88 @@ class _EditItemSheetState extends ConsumerState<EditItemSheet> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, 24 + MediaQuery.viewInsetsOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        24 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
       child: SingleChildScrollView(
         child: Form(
           key: _form,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Edit item', style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _name,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Name'),
-              validator: (v) => (v ?? '').trim().isEmpty ? 'Required' : null,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _barcode,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Barcode (optional)'),
-            ),
-            const SizedBox(height: 12),
-            Row(children: [
-              Expanded(
-                child: DropdownButtonFormField<String>(
-                  initialValue: _section,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Section'),
-                  items: [for (final s in pantrySections) DropdownMenuItem(value: s, child: Text(s))],
-                  onChanged: (v) => setState(() => _section = v!),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Edit item', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _name,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Name'),
+                validator: (v) => (v ?? '').trim().isEmpty ? 'Required' : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _barcode,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Barcode (optional)',
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: DropdownButtonFormField<FinanceCategory>(
-                  initialValue: _category,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Category'),
-                  items: [
-                    for (final c in FinanceCategory.values)
-                      DropdownMenuItem(value: c, child: Text(c.label, overflow: TextOverflow.ellipsis)),
-                  ],
-                  onChanged: (v) => setState(() => _category = v!),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _section,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Section'),
+                      items: [
+                        for (final s in pantrySections)
+                          DropdownMenuItem(value: s, child: Text(s)),
+                      ],
+                      onChanged: (v) => setState(() => _section = v!),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: DropdownButtonFormField<FinanceCategory>(
+                      initialValue: _category,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Category'),
+                      items: [
+                        for (final c in FinanceCategory.values)
+                          DropdownMenuItem(
+                            value: c,
+                            child: Text(
+                              c.label,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: (v) => setState(() => _category = v!),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Unit: ${widget.item.baseUnit.label} (fixed, since stock and prices are stored in it)',
+                style: const TextStyle(
+                  color: CornucopiaColors.mutedInk,
+                  fontSize: 13,
                 ),
               ),
-            ]),
-            const SizedBox(height: 12),
-            Text(
-              'Unit: ${widget.item.baseUnit.label} (fixed, since stock and prices are stored in it)',
-              style: const TextStyle(color: CornucopiaColors.mutedInk, fontSize: 13),
-            ),
-            const SizedBox(height: 24),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(onPressed: _saving ? null : _save, child: const Text('Save changes')),
-            ),
-          ]),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: _saving ? null : _save,
+                  child: const Text('Save changes'),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -34,6 +34,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
         ),
       ],
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'fab_pantry',
         onPressed: () => showItemFormSheet(context),
         icon: const Icon(Icons.add),
         label: const Text('Add item'),
@@ -42,11 +43,15 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('Could not load pantry: $e')),
         data: (all) {
-          final visible = all.where((e) => switch (_filter) {
-                PantryFilter.all => true,
-                PantryFilter.expiring => e.isExpiringSoon,
-                PantryFilter.low => e.isLowStock,
-              }).toList();
+          final visible = all
+              .where(
+                (e) => switch (_filter) {
+                  PantryFilter.all => true,
+                  PantryFilter.expiring => e.isExpiringSoon,
+                  PantryFilter.low => e.isLowStock,
+                },
+              )
+              .toList();
           return Column(
             children: [
               SizedBox(
@@ -67,7 +72,9 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
                           selected: _filter == f,
                           showCheckmark: false,
                           labelStyle: TextStyle(
-                            color: _filter == f ? CornucopiaColors.canvas : CornucopiaColors.ink,
+                            color: _filter == f
+                                ? CornucopiaColors.canvas
+                                : CornucopiaColors.ink,
                             fontWeight: FontWeight.w500,
                           ),
                           onSelected: (_) => setState(() => _filter = f),
@@ -80,7 +87,9 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
                 child: visible.isEmpty
                     ? EmptyState(
                         icon: Icons.shelves,
-                        title: all.isEmpty ? 'Your pantry is empty' : 'Nothing matches this filter',
+                        title: all.isEmpty
+                            ? 'Your pantry is empty'
+                            : 'Nothing matches this filter',
                         message: all.isEmpty
                             ? 'Scan a barcode or receipt, add an item by hand, or load sample data from Settings.'
                             : null,
@@ -122,39 +131,61 @@ class PantryCard extends StatelessWidget {
                   color: CornucopiaColors.sage.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(sectionIcon(item.pantrySection), color: CornucopiaColors.primary, size: 28),
+                child: Icon(
+                  sectionIcon(item.pantrySection),
+                  color: CornucopiaColors.primary,
+                  size: 28,
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(item.name,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                    Text(
+                      item.name,
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w600),
+                    ),
                     const SizedBox(height: 2),
-                    Text(formatQty(entry.totalQty, item.baseUnit),
-                        style: const TextStyle(color: CornucopiaColors.mutedInk, fontSize: 15)),
+                    Text(
+                      formatQty(entry.totalQty, item.baseUnit),
+                      style: const TextStyle(
+                        color: CornucopiaColors.mutedInk,
+                        fontSize: 15,
+                      ),
+                    ),
                     const SizedBox(height: 8),
-                    Wrap(spacing: 6, runSpacing: 6, children: [
-                      if (days != null)
-                        StatusPill(
-                          days < 0
-                              ? 'Expired'
-                              : days == 0
-                                  ? 'Expires today'
-                                  : days == 1
-                                      ? 'Expires tomorrow'
-                                      : '${days}d left',
-                          tone: days <= 1 ? PillTone.terracotta : PillTone.sage,
-                        ),
-                      if (entry.isLowStock) const StatusPill('Low Stock', tone: PillTone.gold),
-                    ]),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        if (days != null)
+                          StatusPill(
+                            days < 0
+                                ? 'Expired'
+                                : days == 0
+                                ? 'Expires today'
+                                : days == 1
+                                ? 'Expires tomorrow'
+                                : '${days}d left',
+                            tone: days <= 1
+                                ? PillTone.terracotta
+                                : PillTone.sage,
+                          ),
+                        if (entry.isLowStock)
+                          const StatusPill('Low Stock', tone: PillTone.gold),
+                      ],
+                    ),
                   ],
                 ),
               ),
               if (entry.latestPrice != null)
-                Text(formatEur(entry.latestPrice!),
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                Text(
+                  formatEur(entry.latestPrice!),
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w600),
+                ),
             ],
           ),
         ),

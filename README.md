@@ -4,7 +4,7 @@ Offline-first smart pantry for Flutter (Android & iOS): inventory with FIFO batc
 barcode + receipt scanner, supermarket price comparison and auto-restocking shopping list.
 
 **No cloud, no accounts, no API keys, no subscriptions.** All data lives in an on-device SQLite database.
-Licensed under the [GNU AGPL v3.0](LICENSE).
+Licensed under the [Apache License 2.0](LICENSE).
 
 ## Stack
 

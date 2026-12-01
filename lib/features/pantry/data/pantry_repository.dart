@@ -13,15 +13,15 @@ class PantryRepository {
 
   Stream<List<PantryEntry>> watchPantry() =>
       _db.watchComputed({_db.items, _db.stockBatches}, () async {
-        final items = await (_db.select(_db.items)
-              ..orderBy([(i) => OrderingTerm.asc(i.name)]))
-            .get();
-        final batches = await (_db.select(_db.stockBatches)
-              ..orderBy([
-                (b) => OrderingTerm.desc(b.createdAt),
-                (b) => OrderingTerm.desc(b.id),
-              ]))
-            .get();
+        final items = await (_db.select(
+          _db.items,
+        )..orderBy([(i) => OrderingTerm.asc(i.name)])).get();
+        final batches =
+            await (_db.select(_db.stockBatches)..orderBy([
+                  (b) => OrderingTerm.desc(b.createdAt),
+                  (b) => OrderingTerm.desc(b.id),
+                ]))
+                .get();
         final now = DateTime.now();
         return [
           for (final item in items)
@@ -42,47 +42,57 @@ class PantryRepository {
         ];
       });
 
-  Stream<Item?> watchItem(int id) =>
-      (_db.select(_db.items)..where((i) => i.id.equals(id))).watchSingleOrNull();
+  Stream<Item?> watchItem(int id) => (_db.select(
+    _db.items,
+  )..where((i) => i.id.equals(id))).watchSingleOrNull();
 
   /// Batches with stock left, in FIFO consumption order.
-  Stream<List<StockBatch>> watchBatches(int itemId) => (_db.select(_db.stockBatches)
-        ..where((b) => b.itemId.equals(itemId) & b.remainingQty.isBiggerThanValue(0))
-        ..orderBy(_fifoOrder))
-      .watch();
+  Stream<List<StockBatch>> watchBatches(int itemId) =>
+      (_db.select(_db.stockBatches)
+            ..where(
+              (b) =>
+                  b.itemId.equals(itemId) & b.remainingQty.isBiggerThanValue(0),
+            )
+            ..orderBy(_fifoOrder))
+          .watch();
 
   /// Latest price per supermarket, cheapest normalized unit price first.
   Stream<List<StorePrice>> watchStorePrices(int itemId) =>
       _db.watchComputed({_db.priceObservations, _db.supermarkets}, () async {
         final stores = {for (final s in await _db.allSupermarkets()) s.id: s};
         final latest = await _db.latestPricesFor(itemId);
-        final list = [
-          for (final o in latest.values)
-            if (stores[o.supermarketId] != null)
-              StorePrice(stores[o.supermarketId]!, o),
-        ]..sort((a, b) => a.observation.unitPrice.compareTo(b.observation.unitPrice));
+        final list =
+            [
+              for (final o in latest.values)
+                if (stores[o.supermarketId] != null)
+                  StorePrice(stores[o.supermarketId]!, o),
+            ]..sort(
+              (a, b) =>
+                  a.observation.unitPrice.compareTo(b.observation.unitPrice),
+            );
         return list;
       });
 
   static final List<OrderingTerm Function($StockBatchesTable)> _fifoOrder = [
     (b) => OrderingTerm(
-          expression: b.expiresAt,
-          mode: OrderingMode.asc,
-          nulls: NullsOrder.last,
-        ),
+      expression: b.expiresAt,
+      mode: OrderingMode.asc,
+      nulls: NullsOrder.last,
+    ),
     (b) => OrderingTerm.asc(b.createdAt),
     (b) => OrderingTerm.asc(b.id),
   ];
 
   // ---- Queries -------------------------------------------------------------
 
-  Future<Item?> findByBarcode(String barcode) => (_db.select(_db.items)
-        ..where((i) => i.barcode.equals(barcode)))
-      .getSingleOrNull();
+  Future<Item?> findByBarcode(String barcode) => (_db.select(
+    _db.items,
+  )..where((i) => i.barcode.equals(barcode))).getSingleOrNull();
 
-  Future<Item?> findByName(String name) => (_db.select(_db.items)
-        ..where((i) => i.name.lower().equals(name.trim().toLowerCase())))
-      .getSingleOrNull();
+  Future<Item?> findByName(String name) =>
+      (_db.select(_db.items)
+            ..where((i) => i.name.lower().equals(name.trim().toLowerCase())))
+          .getSingleOrNull();
 
   Future<List<Item>> allItems() =>
       (_db.select(_db.items)..orderBy([(i) => OrderingTerm.asc(i.name)])).get();
@@ -98,17 +108,20 @@ class PantryRepository {
     double minStockQty = 0,
     bool autoRestock = false,
     double defaultRestockQty = 1,
-  }) =>
-      _db.into(_db.items).insert(ItemsCompanion.insert(
-            name: name.trim(),
-            barcode: Value(barcode),
-            pantrySection: pantrySection,
-            financeCategory: financeCategory,
-            baseUnit: baseUnit,
-            minStockQty: Value(minStockQty),
-            autoRestock: Value(autoRestock),
-            defaultRestockQty: Value(defaultRestockQty),
-          ));
+  }) => _db
+      .into(_db.items)
+      .insert(
+        ItemsCompanion.insert(
+          name: name.trim(),
+          barcode: Value(barcode),
+          pantrySection: pantrySection,
+          financeCategory: financeCategory,
+          baseUnit: baseUnit,
+          minStockQty: Value(minStockQty),
+          autoRestock: Value(autoRestock),
+          defaultRestockQty: Value(defaultRestockQty),
+        ),
+      );
 
   Future<void> updateItem(Item item) => _db.update(_db.items).replace(item);
 
@@ -121,19 +134,22 @@ class PantryRepository {
     required double pricePaid,
     DateTime? expiresAt,
     int? purchaseLogId,
-  }) =>
-      _db.transaction(() async {
-        final id = await _db.into(_db.stockBatches).insert(StockBatchesCompanion.insert(
-              itemId: itemId,
-              purchaseLogId: Value(purchaseLogId),
-              initialQty: qty,
-              remainingQty: qty,
-              pricePaid: pricePaid,
-              expiresAt: Value(expiresAt),
-            ));
-        await _db.pruneAutoRestock(itemId);
-        return id;
-      });
+  }) => _db.transaction(() async {
+    final id = await _db
+        .into(_db.stockBatches)
+        .insert(
+          StockBatchesCompanion.insert(
+            itemId: itemId,
+            purchaseLogId: Value(purchaseLogId),
+            initialQty: qty,
+            remainingQty: qty,
+            pricePaid: pricePaid,
+            expiresAt: Value(expiresAt),
+          ),
+        );
+    await _db.pruneAutoRestock(itemId);
+    return id;
+  });
 
   Future<void> logStorePrice({
     required int itemId,
@@ -143,16 +159,15 @@ class PantryRepository {
     required BaseUnit baseUnit,
     bool isPromo = false,
     String? barcode,
-  }) =>
-      _db.recordPriceObservation(
-        itemId: itemId,
-        supermarketId: supermarketId,
-        packQty: packQty,
-        baseUnit: baseUnit,
-        pricePaid: pricePaid,
-        isPromo: isPromo,
-        barcode: barcode,
-      );
+  }) => _db.recordPriceObservation(
+    itemId: itemId,
+    supermarketId: supermarketId,
+    packQty: packQty,
+    baseUnit: baseUnit,
+    pricePaid: pricePaid,
+    isPromo: isPromo,
+    barcode: barcode,
+  );
 
   /// Deducts [qty] from the oldest-expiring batches first (FIFO), then queues an
   /// auto-restock shopping entry if the item fell below its minimum.
@@ -162,25 +177,31 @@ class PantryRepository {
   Future<double> consumeItemFifo(int itemId, double qty) =>
       _db.transaction(() async {
         var remaining = qty;
-        final batches = await (_db.select(_db.stockBatches)
-              ..where((b) =>
-                  b.itemId.equals(itemId) & b.remainingQty.isBiggerThanValue(0))
-              ..orderBy(_fifoOrder))
-            .get();
+        final batches =
+            await (_db.select(_db.stockBatches)
+                  ..where(
+                    (b) =>
+                        b.itemId.equals(itemId) &
+                        b.remainingQty.isBiggerThanValue(0),
+                  )
+                  ..orderBy(_fifoOrder))
+                .get();
 
         for (final batch in batches) {
           if (remaining <= 1e-9) break;
           final take = math.min(batch.remainingQty, remaining);
           final left = batch.remainingQty - take;
-          await (_db.update(_db.stockBatches)..where((b) => b.id.equals(batch.id)))
-              .write(StockBatchesCompanion(
-            remainingQty: Value(left < 1e-9 ? 0 : left),
-          ));
+          await (_db.update(
+            _db.stockBatches,
+          )..where((b) => b.id.equals(batch.id))).write(
+            StockBatchesCompanion(remainingQty: Value(left < 1e-9 ? 0 : left)),
+          );
           remaining -= take;
         }
 
-        final item = await (_db.select(_db.items)..where((i) => i.id.equals(itemId)))
-            .getSingle();
+        final item = await (_db.select(
+          _db.items,
+        )..where((i) => i.id.equals(itemId))).getSingle();
         final totalRemaining = await _db.totalRemaining(itemId);
         if (item.autoRestock && totalRemaining < item.minStockQty) {
           final deficit = math.max(

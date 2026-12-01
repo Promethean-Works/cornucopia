@@ -26,11 +26,13 @@ class LedgerRepository {
     return _db.watchComputed(
       {_db.purchaseLogs, _db.stockBatches, _db.items},
       () async {
-        final logs = await (_db.select(_db.purchaseLogs)
-              ..where((l) =>
-                  l.purchasedAt.isBiggerOrEqualValue(start) &
-                  l.purchasedAt.isSmallerThanValue(end)))
-            .get();
+        final logs =
+            await (_db.select(_db.purchaseLogs)..where(
+                  (l) =>
+                      l.purchasedAt.isBiggerOrEqualValue(start) &
+                      l.purchasedAt.isSmallerThanValue(end),
+                ))
+                .get();
         final byCategory = <FinanceCategory, double>{};
         var total = 0.0;
         for (final log in logs) {
@@ -41,24 +43,30 @@ class LedgerRepository {
         }
         final sorted = byCategory.entries.where((e) => e.value > 0.004).toList()
           ..sort((a, b) => b.value.compareTo(a.value));
-        return MonthlySpending(total: total, byCategory: {for (final e in sorted) e.key: e.value});
+        return MonthlySpending(
+          total: total,
+          byCategory: {for (final e in sorted) e.key: e.value},
+        );
       },
     );
   }
 
   Stream<List<LedgerEntry>> watchRecent({int limit = 20}) => _db.watchComputed(
-        {_db.purchaseLogs, _db.stockBatches, _db.items},
-        () async {
-          final logs = await (_db.select(_db.purchaseLogs)
+    {_db.purchaseLogs, _db.stockBatches, _db.items},
+    () async {
+      final logs =
+          await (_db.select(_db.purchaseLogs)
                 ..orderBy([
                   (l) => OrderingTerm.desc(l.purchasedAt),
                   (l) => OrderingTerm.desc(l.id),
                 ])
                 ..limit(limit))
               .get();
-          return [for (final l in logs) LedgerEntry(log: l, splits: await splitsFor(l))];
-        },
-      );
+      return [
+        for (final l in logs) LedgerEntry(log: l, splits: await splitsFor(l)),
+      ];
+    },
+  );
 
   /// Splits a purchase's total across finance categories using the item
   /// categories of its stock batches. Splits are scaled so they always add up
@@ -67,9 +75,7 @@ class LedgerRepository {
   Future<Map<FinanceCategory, double>> splitsFor(PurchaseLog log) async {
     final rows = await (_db.select(_db.stockBatches).join([
       innerJoin(_db.items, _db.items.id.equalsExp(_db.stockBatches.itemId)),
-    ])
-          ..where(_db.stockBatches.purchaseLogId.equals(log.id)))
-        .get();
+    ])..where(_db.stockBatches.purchaseLogId.equals(log.id))).get();
 
     final raw = <FinanceCategory, double>{};
     for (final r in rows) {
@@ -92,7 +98,9 @@ class LedgerRepository {
     };
     final residue = _round(total - out.values.fold<double>(0, (s, v) => s + v));
     if (residue != 0) {
-      final largest = out.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
+      final largest = out.entries
+          .reduce((a, b) => a.value >= b.value ? a : b)
+          .key;
       out[largest] = _round(out[largest]! + residue);
     }
     return out;
@@ -100,7 +108,8 @@ class LedgerRepository {
 
   static double _round(double v) => (v * 100).roundToDouble() / 100;
 
-  Future<void> markExported(Iterable<int> ids) => (_db.update(_db.purchaseLogs)
-        ..where((l) => l.id.isIn(ids)))
-      .write(const PurchaseLogsCompanion(financeExported: Value(true)));
+  Future<void> markExported(Iterable<int> ids) =>
+      (_db.update(_db.purchaseLogs)..where((l) => l.id.isIn(ids))).write(
+        const PurchaseLogsCompanion(financeExported: Value(true)),
+      );
 }

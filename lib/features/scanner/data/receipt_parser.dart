@@ -41,7 +41,10 @@ class ReceiptParser {
   static final _totalRe = RegExp(r'\btotal\b|a pagar', caseSensitive: false);
 
   ParsedReceipt parse(List<String> rawLines) {
-    final lines = rawLines.map((l) => l.trim()).where((l) => l.isNotEmpty).toList();
+    final lines = rawLines
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty)
+        .toList();
     final (store, storeText) = _detectStore(lines);
     return ParsedReceipt(
       lines: _parseItems(lines),
@@ -62,7 +65,10 @@ class ReceiptParser {
       for (final s in supermarkets) {
         final names = {normalize(s.displayName), s.slug.replaceAll('_', ' ')};
         if (names.any((name) => n.contains(name))) {
-          return (s, _titleCase(line.replaceAll(RegExp(r'[^\w\s\-.À-ÿ]'), '').trim()));
+          return (
+            s,
+            _titleCase(line.replaceAll(RegExp(r'[^\w\s\-.À-ÿ]'), '').trim()),
+          );
         }
       }
     }
@@ -84,7 +90,11 @@ class ReceiptParser {
       if (dmy != null) {
         var year = int.parse(dmy.group(3)!);
         if (year < 100) year += 2000;
-        final d = _safeDate(year, int.parse(dmy.group(2)!), int.parse(dmy.group(1)!));
+        final d = _safeDate(
+          year,
+          int.parse(dmy.group(2)!),
+          int.parse(dmy.group(1)!),
+        );
         if (d != null) return d;
       }
     }
@@ -99,7 +109,8 @@ class ReceiptParser {
 
   double? _detectTotal(List<String> lines) {
     for (final line in lines.reversed) {
-      if (_totalRe.hasMatch(line) && !RegExp('sub', caseSensitive: false).hasMatch(line)) {
+      if (_totalRe.hasMatch(line) &&
+          !RegExp('sub', caseSensitive: false).hasMatch(line)) {
         final prices = _priceRe.allMatches(line).toList();
         if (prices.isNotEmpty) return _toDouble(prices.last.group(1)!);
       }
@@ -126,8 +137,14 @@ class ReceiptParser {
       final count = parseMultiplier(desc);
       final pack = parsePackSize(desc);
       desc = desc
-          .replaceFirst(RegExp(r'^\s*\d{1,2}\s?x?\s+(?=[A-Za-zÀ-ÿ])', caseSensitive: false), '')
-          .replaceAll(RegExp(r'(?:^|\s)x\s?\d{1,2}\b', caseSensitive: false), ' ')
+          .replaceFirst(
+            RegExp(r'^\s*\d{1,2}\s?x?\s+(?=[A-Za-zÀ-ÿ])', caseSensitive: false),
+            '',
+          )
+          .replaceAll(
+            RegExp(r'(?:^|\s)x\s?\d{1,2}\b', caseSensitive: false),
+            ' ',
+          )
           .replaceAll(RegExp(r'[^A-Za-zÀ-ÿ0-9.,%/ ]'), ' ')
           .replaceAll(RegExp(r'\s+'), ' ')
           .trim();
@@ -135,16 +152,18 @@ class ReceiptParser {
       if (RegExp(r'[A-Za-zÀ-ÿ]{2,}').allMatches(desc).isEmpty) continue;
 
       final match = _bestMatch(desc);
-      out.add(ParsedLine(
-        rawText: line,
-        description: desc,
-        price: price,
-        count: count,
-        packQty: pack?.qty,
-        packUnit: pack?.unit,
-        matchedItemId: match?.$1,
-        matchScore: match?.$2 ?? 0,
-      ));
+      out.add(
+        ParsedLine(
+          rawText: line,
+          description: desc,
+          price: price,
+          count: count,
+          packQty: pack?.qty,
+          packUnit: pack?.unit,
+          matchedItemId: match?.$1,
+          matchScore: match?.$2 ?? 0,
+        ),
+      );
     }
     return out;
   }
@@ -180,7 +199,9 @@ class ReceiptParser {
         double s;
         if (x == y) {
           s = 1;
-        } else if (x.length >= 3 && y.length >= 3 && (y.startsWith(x) || x.startsWith(y))) {
+        } else if (x.length >= 3 &&
+            y.length >= 3 &&
+            (y.startsWith(x) || x.startsWith(y))) {
           s = 0.9;
         } else {
           s = x.similarityTo(y);
@@ -195,17 +216,40 @@ class ReceiptParser {
   }
 
   static const _accents = {
-    'á': 'a', 'à': 'a', 'â': 'a', 'ã': 'a', 'ä': 'a', 'é': 'e', 'è': 'e',
-    'ê': 'e', 'ë': 'e', 'í': 'i', 'ì': 'i', 'î': 'i', 'ï': 'i', 'ó': 'o',
-    'ò': 'o', 'ô': 'o', 'õ': 'o', 'ö': 'o', 'ú': 'u', 'ù': 'u', 'û': 'u',
-    'ü': 'u', 'ç': 'c', 'ñ': 'n',
+    'á': 'a',
+    'à': 'a',
+    'â': 'a',
+    'ã': 'a',
+    'ä': 'a',
+    'é': 'e',
+    'è': 'e',
+    'ê': 'e',
+    'ë': 'e',
+    'í': 'i',
+    'ì': 'i',
+    'î': 'i',
+    'ï': 'i',
+    'ó': 'o',
+    'ò': 'o',
+    'ô': 'o',
+    'õ': 'o',
+    'ö': 'o',
+    'ú': 'u',
+    'ù': 'u',
+    'û': 'u',
+    'ü': 'u',
+    'ç': 'c',
+    'ñ': 'n',
   };
 
   /// Lowercases, strips accents, pack sizes / counts and punctuation.
   static String normalize(String s) {
     var out = s.toLowerCase().split('').map((c) => _accents[c] ?? c).join();
     out = out
-        .replaceAll(RegExp(r'\d+(?:[.,]\d+)?\s?(kg|gr|g|ml|cl|lt|l|un|uni|pcs|pc)\b'), ' ')
+        .replaceAll(
+          RegExp(r'\d+(?:[.,]\d+)?\s?(kg|gr|g|ml|cl|lt|l|un|uni|pcs|pc)\b'),
+          ' ',
+        )
         .replaceAll(RegExp(r'\bx\s?\d+\b'), ' ')
         .replaceAll(RegExp(r'[^a-z ]'), ' ')
         .replaceAll(RegExp(r'\s+'), ' ')

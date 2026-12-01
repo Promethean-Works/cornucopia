@@ -14,7 +14,12 @@ class RecipeImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final file = path == null ? null : File(path!);
     if (file != null && file.existsSync()) {
-      return Image.file(file, height: height, width: double.infinity, fit: BoxFit.cover);
+      return Image.file(
+        file,
+        height: height,
+        width: double.infinity,
+        fit: BoxFit.cover,
+      );
     }
     return Container(
       height: height,
@@ -26,20 +31,31 @@ class RecipeImage extends StatelessWidget {
           end: Alignment.bottomRight,
         ),
       ),
-      child: const Icon(Icons.restaurant_menu, size: 56, color: Color(0x99FAF9F6)),
+      child: const Icon(
+        Icons.restaurant_menu,
+        size: 56,
+        color: Color(0x99FAF9F6),
+      ),
     );
   }
 }
 
 class RecipeMatchPill extends StatelessWidget {
-  const RecipeMatchPill({super.key, required this.percent, required this.inStock, required this.total});
+  const RecipeMatchPill({
+    super.key,
+    required this.percent,
+    required this.inStock,
+    required this.total,
+  });
   final int percent;
   final int inStock;
   final int total;
 
   @override
   Widget build(BuildContext context) {
-    final label = percent == 100 ? '100% Match ($inStock/$total in stock)' : '$inStock/$total in stock';
+    final label = percent == 100
+        ? '100% Match ($inStock/$total in stock)'
+        : '$inStock/$total in stock';
     return DecoratedBox(
       decoration: BoxDecoration(
         color: const Color(0xE6BFE3CF),
@@ -47,9 +63,14 @@ class RecipeMatchPill extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        child: Text(label,
-            style: const TextStyle(
-                color: CornucopiaColors.primary, fontWeight: FontWeight.w600, fontSize: 14)),
+        child: Text(
+          label,
+          style: const TextStyle(
+            color: CornucopiaColors.primary,
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
+          ),
+        ),
       ),
     );
   }

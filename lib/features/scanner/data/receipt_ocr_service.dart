@@ -12,7 +12,9 @@ class ReceiptOcrService {
   Future<ParsedReceipt> scanImage(String imagePath) async {
     final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
     try {
-      final result = await recognizer.processImage(InputImage.fromFilePath(imagePath));
+      final result = await recognizer.processImage(
+        InputImage.fromFilePath(imagePath),
+      );
       return await parseLines(groupIntoRows(result));
     } finally {
       await recognizer.close();
@@ -37,7 +39,9 @@ class ReceiptOcrService {
   Future<void> learnAlias(String rawText, int itemId) async {
     final key = ReceiptParser.normalize(rawText);
     if (key.isEmpty) return;
-    await _db.into(_db.receiptAliases).insertOnConflictUpdate(
+    await _db
+        .into(_db.receiptAliases)
+        .insertOnConflictUpdate(
           ReceiptAliasesCompanion.insert(alias: key, itemId: itemId),
         );
   }
@@ -45,20 +49,23 @@ class ReceiptOcrService {
   /// ML Kit may emit a product name and its price as separate lines/blocks.
   /// Re-assembles visual rows by clustering lines on their vertical centre.
   static List<String> groupIntoRows(RecognizedText text) {
-    final all = <TextLine>[
-      for (final b in text.blocks) ...b.lines,
-    ];
+    final all = <TextLine>[for (final b in text.blocks) ...b.lines];
     if (all.isEmpty) return const [];
-    all.sort((a, b) => a.boundingBox.center.dy.compareTo(b.boundingBox.center.dy));
+    all.sort(
+      (a, b) => a.boundingBox.center.dy.compareTo(b.boundingBox.center.dy),
+    );
     final avgHeight =
-        all.map((l) => l.boundingBox.height).reduce((a, b) => a + b) / all.length;
+        all.map((l) => l.boundingBox.height).reduce((a, b) => a + b) /
+        all.length;
 
     final rows = <List<TextLine>>[];
     for (final line in all) {
       if (rows.isNotEmpty) {
         final rowY =
-            rows.last.map((l) => l.boundingBox.center.dy).reduce((a, b) => a + b) /
-                rows.last.length;
+            rows.last
+                .map((l) => l.boundingBox.center.dy)
+                .reduce((a, b) => a + b) /
+            rows.last.length;
         if ((line.boundingBox.center.dy - rowY).abs() < avgHeight * 0.6) {
           rows.last.add(line);
           continue;

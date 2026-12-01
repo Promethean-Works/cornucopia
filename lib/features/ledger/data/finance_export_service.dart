@@ -17,8 +17,12 @@ class FinanceExportService {
   final LedgerRepository _ledger;
 
   /// Payload for [logs] (all pending purchases when null).
-  Future<Map<String, dynamic>> buildPayload({List<PurchaseLog>? logs, DateTime? now}) async {
-    final selected = logs ??
+  Future<Map<String, dynamic>> buildPayload({
+    List<PurchaseLog>? logs,
+    DateTime? now,
+  }) async {
+    final selected =
+        logs ??
         await (_db.select(_db.purchaseLogs)
               ..where((l) => l.financeExported.equals(false))
               ..orderBy([(l) => OrderingTerm.asc(l.purchasedAt)]))
@@ -48,19 +52,20 @@ class FinanceExportService {
 
   Future<int> pendingCount() async {
     final n = _db.purchaseLogs.id.count();
-    final row = await (_db.selectOnly(_db.purchaseLogs)
-          ..addColumns([n])
-          ..where(_db.purchaseLogs.financeExported.equals(false)))
-        .getSingle();
+    final row =
+        await (_db.selectOnly(_db.purchaseLogs)
+              ..addColumns([n])
+              ..where(_db.purchaseLogs.financeExported.equals(false)))
+            .getSingle();
     return row.read(n) ?? 0;
   }
 
   /// Shares the pending purchases as a JSON file; marks them exported unless the
   /// user dismissed the share sheet. Returns how many were exported.
   Future<int> exportPending() async {
-    final pending = await (_db.select(_db.purchaseLogs)
-          ..where((l) => l.financeExported.equals(false)))
-        .get();
+    final pending = await (_db.select(
+      _db.purchaseLogs,
+    )..where((l) => l.financeExported.equals(false))).get();
     if (pending.isEmpty) return 0;
     final payload = await buildPayload(logs: pending);
     final file = await _writeTemp(
@@ -68,7 +73,10 @@ class FinanceExportService {
       const JsonEncoder.withIndent('  ').convert(payload),
     );
     final result = await SharePlus.instance.share(
-      ShareParams(files: [XFile(file.path)], subject: 'Cornucopia finance export'),
+      ShareParams(
+        files: [XFile(file.path)],
+        subject: 'Cornucopia finance export',
+      ),
     );
     if (result.status == ShareResultStatus.dismissed) return 0;
     await _ledger.markExported(pending.map((l) => l.id));

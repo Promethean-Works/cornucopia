@@ -14,11 +14,18 @@ class CornucopiaSplashScreen extends StatefulWidget {
 
 class _CornucopiaSplashScreenState extends State<CornucopiaSplashScreen>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
-  late final Animation<double> _scale =
-      Tween(begin: 0.7, end: 1.0).animate(CurvedAnimation(parent: _c, curve: Curves.easeOutBack));
-  late final Animation<double> _fade = CurvedAnimation(parent: _c, curve: Curves.easeOut);
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  );
+  late final Animation<double> _scale = Tween(
+    begin: 0.7,
+    end: 1.0,
+  ).animate(CurvedAnimation(parent: _c, curve: Curves.easeOutBack));
+  late final Animation<double> _fade = CurvedAnimation(
+    parent: _c,
+    curve: Curves.easeOut,
+  );
 
   @override
   void initState() {
@@ -37,21 +44,28 @@ class _CornucopiaSplashScreenState extends State<CornucopiaSplashScreen>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: CornucopiaColors.primary,
-        body: Center(
-          child: FadeTransition(
-            opacity: _fade,
-            child: ScaleTransition(
-              scale: _scale,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const CornucopiaLogo(size: 128),
-                const SizedBox(height: 24),
-                Text('Cornucopia',
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                        color: CornucopiaColors.canvas, fontWeight: FontWeight.w700)),
-              ]),
-            ),
+    backgroundColor: CornucopiaColors.primary,
+    body: Center(
+      child: FadeTransition(
+        opacity: _fade,
+        child: ScaleTransition(
+          scale: _scale,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CornucopiaLogo(size: 128),
+              const SizedBox(height: 24),
+              Text(
+                'Cornucopia',
+                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                  color: CornucopiaColors.canvas,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
           ),
         ),
-      );
+      ),
+    ),
+  );
 }

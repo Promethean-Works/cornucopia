@@ -21,19 +21,17 @@ class RecipeRepository {
   static const _expiringWindow = Duration(days: 3);
 
   /// All recipes ranked by: match % desc, uses-expiring desc, prep time asc.
-  Stream<List<RecipeMatch>> watchCookableRecipes() => _db.watchComputed(
-        {
-          _db.recipes,
-          _db.recipeIngredients,
-          _db.items,
-          _db.stockBatches,
-          _db.priceObservations,
-        },
-        _computeAll,
-      );
+  Stream<List<RecipeMatch>> watchCookableRecipes() => _db.watchComputed({
+    _db.recipes,
+    _db.recipeIngredients,
+    _db.items,
+    _db.stockBatches,
+    _db.priceObservations,
+  }, _computeAll);
 
-  Stream<RecipeMatch?> watchRecipe(int id) => watchCookableRecipes()
-      .map((all) => all.where((m) => m.recipe.id == id).firstOrNull);
+  Stream<RecipeMatch?> watchRecipe(int id) => watchCookableRecipes().map(
+    (all) => all.where((m) => m.recipe.id == id).firstOrNull,
+  );
 
   Future<List<RecipeMatch>> _computeAll() async {
     final recipes = await _db.select(_db.recipes).get();
@@ -69,26 +67,33 @@ class RecipeRepository {
         final available = live.fold<double>(0, (s, b) => s + b.remainingQty);
         final expiries =
             live.map((b) => b.expiresAt).whereType<DateTime>().toList()..sort();
-        if (available > 0 && expiries.isNotEmpty && !expiries.first.isAfter(soon)) {
+        if (available > 0 &&
+            expiries.isNotEmpty &&
+            !expiries.first.isAfter(soon)) {
           usesExpiring = true;
         }
         var unit = unitCost[item.id];
         unit ??= await _db.cheapestUnitPrice(item.id);
         cost += (unit ?? 0) * ing.requiredQty;
-        lines.add(IngredientLine(
-          item: item,
-          requiredQty: ing.requiredQty,
-          availableQty: available,
-          soonestExpiryDays:
-              expiries.isEmpty ? null : daysUntil(expiries.first, now),
-        ));
+        lines.add(
+          IngredientLine(
+            item: item,
+            requiredQty: ing.requiredQty,
+            availableQty: available,
+            soonestExpiryDays: expiries.isEmpty
+                ? null
+                : daysUntil(expiries.first, now),
+          ),
+        );
       }
-      matches.add(RecipeMatch(
-        recipe: recipe,
-        ingredients: lines,
-        costPerServing: recipe.servings > 0 ? cost / recipe.servings : cost,
-        usesExpiringSoon: usesExpiring,
-      ));
+      matches.add(
+        RecipeMatch(
+          recipe: recipe,
+          ingredients: lines,
+          costPerServing: recipe.servings > 0 ? cost / recipe.servings : cost,
+          usesExpiringSoon: usesExpiring,
+        ),
+      );
     }
 
     matches.sort((a, b) {
@@ -105,7 +110,9 @@ class RecipeRepository {
   /// Queues every deficit ingredient (`required - available`) of [recipeId].
   /// Returns how many shopping entries were created or updated.
   Future<int> addMissingToShoppingList(int recipeId) async {
-    final match = (await _computeAll()).where((m) => m.recipe.id == recipeId).firstOrNull;
+    final match = (await _computeAll())
+        .where((m) => m.recipe.id == recipeId)
+        .firstOrNull;
     if (match == null) return 0;
     var count = 0;
     await _db.transaction(() async {
@@ -125,7 +132,9 @@ class RecipeRepository {
   /// "Cooked This": deducts every ingredient from stock via FIFO. Ingredients
   /// that are only partially available are consumed as far as stock allows.
   Future<void> cook(int recipeId) async {
-    final match = (await _computeAll()).where((m) => m.recipe.id == recipeId).firstOrNull;
+    final match = (await _computeAll())
+        .where((m) => m.recipe.id == recipeId)
+        .firstOrNull;
     if (match == null) return;
     await _db.transaction(() async {
       for (final line in match.ingredients) {
@@ -141,26 +150,31 @@ class RecipeRepository {
     required List<String> steps,
     required List<RecipeDraftIngredient> ingredients,
     String? imagePath,
-  }) =>
-      _db.transaction(() async {
-        final id = await _db.into(_db.recipes).insert(RecipesCompanion.insert(
-              title: title.trim(),
-              prepMinutes: prepMinutes,
-              servings: servings,
-              instructionsJson: jsonEncode(steps),
-              imagePath: Value(imagePath),
-            ));
-        for (final ing in ingredients) {
-          await _db.into(_db.recipeIngredients).insert(
-                RecipeIngredientsCompanion.insert(
-                  recipeId: id,
-                  itemId: ing.itemId,
-                  requiredQty: ing.qty,
-                ),
-              );
-        }
-        return id;
-      });
+  }) => _db.transaction(() async {
+    final id = await _db
+        .into(_db.recipes)
+        .insert(
+          RecipesCompanion.insert(
+            title: title.trim(),
+            prepMinutes: prepMinutes,
+            servings: servings,
+            instructionsJson: jsonEncode(steps),
+            imagePath: Value(imagePath),
+          ),
+        );
+    for (final ing in ingredients) {
+      await _db
+          .into(_db.recipeIngredients)
+          .insert(
+            RecipeIngredientsCompanion.insert(
+              recipeId: id,
+              itemId: ing.itemId,
+              requiredQty: ing.qty,
+            ),
+          );
+    }
+    return id;
+  });
 
   Future<void> deleteRecipe(int id) =>
       (_db.delete(_db.recipes)..where((r) => r.id.equals(id))).go();

@@ -17,17 +17,23 @@ class ItemDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final itemAsync = ref.watch(itemProvider(itemId));
     final item = itemAsync.value;
-    final batches = ref.watch(itemBatchesProvider(itemId)).value ?? const <StockBatch>[];
+    final batches =
+        ref.watch(itemBatchesProvider(itemId)).value ?? const <StockBatch>[];
     final total = batches.fold<double>(0, (s, b) => s + b.remainingQty);
 
     if (itemAsync.hasValue && item == null) {
       // Deleted while open.
-      return const CornucopiaPage(title: 'Item', child: EmptyState(icon: Icons.search_off, title: 'Item not found'));
+      return const CornucopiaPage(
+        title: 'Item',
+        child: EmptyState(icon: Icons.search_off, title: 'Item not found'),
+      );
     }
 
     return CornucopiaPage(
       title: item?.name ?? '',
-      subtitle: item == null ? null : Text('${formatQty(total, item.baseUnit)} · ${item.pantrySection}'),
+      subtitle: item == null
+          ? null
+          : Text('${formatQty(total, item.baseUnit)} · ${item.pantrySection}'),
       leading: HeaderIconButton(
         icon: Icons.arrow_back,
         tooltip: 'Back',
@@ -66,15 +72,27 @@ class ItemDetailScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _confirmDelete(BuildContext context, WidgetRef ref, Item item) async {
+  Future<void> _confirmDelete(
+    BuildContext context,
+    WidgetRef ref,
+    Item item,
+  ) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
         title: Text('Delete ${item.name}?'),
-        content: const Text('Its stock batches and price history are deleted too.'),
+        content: const Text(
+          'Its stock batches and price history are deleted too.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
         ],
       ),
     );
@@ -83,37 +101,50 @@ class ItemDetailScreen extends ConsumerWidget {
       await ref.read(pantryRepositoryProvider).deleteItem(item.id);
       if (context.mounted) context.pop();
     } catch (_) {
-      if (context.mounted) showSnack(context, 'This item is used by a recipe. Remove it from the recipe first.');
+      if (context.mounted)
+        showSnack(
+          context,
+          'This item is used by a recipe. Remove it from the recipe first.',
+        );
     }
   }
 }
 
 class _SectionCard extends StatelessWidget {
-  const _SectionCard({required this.icon, required this.title, required this.children});
+  const _SectionCard({
+    required this.icon,
+    required this.title,
+    required this.children,
+  });
   final IconData icon;
   final String title;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) => Card(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
-              child: Row(children: [
-                Icon(icon, color: CornucopiaColors.gold),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(title,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+          child: Row(
+            children: [
+              Icon(icon, color: CornucopiaColors.gold),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
-              ]),
-            ),
-            for (final c in children) ...[const Divider(), c],
-          ],
+              ),
+            ],
+          ),
         ),
-      );
+        for (final c in children) ...[const Divider(), c],
+      ],
+    ),
+  );
 }
 
 class _BatchesCard extends ConsumerWidget {
@@ -130,12 +161,18 @@ class _BatchesCard extends ConsumerWidget {
         if (batches.isEmpty)
           const Padding(
             padding: EdgeInsets.all(16),
-            child: Text('No stock on hand.', style: TextStyle(color: CornucopiaColors.mutedInk)),
+            child: Text(
+              'No stock on hand.',
+              style: TextStyle(color: CornucopiaColors.mutedInk),
+            ),
           ),
         for (var i = 0; i < batches.length; i++)
           ListTile(
             dense: true,
-            leading: const Icon(Icons.event_outlined, color: CornucopiaColors.terracotta),
+            leading: const Icon(
+              Icons.event_outlined,
+              color: CornucopiaColors.terracotta,
+            ),
             title: Text(
               'Batch ${i + 1}: ${formatQty(batches[i].remainingQty, item.baseUnit)} remaining'
               ' · ${batches[i].expiresAt == null ? 'No expiry' : _expiryLabel(batches[i].expiresAt!)}'
@@ -144,23 +181,25 @@ class _BatchesCard extends ConsumerWidget {
           ),
         Padding(
           padding: const EdgeInsets.all(12),
-          child: Row(children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.add),
-                label: const Text('Add stock'),
-                onPressed: () => _addStock(context, ref),
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add stock'),
+                  onPressed: () => _addStock(context, ref),
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.remove),
-                label: const Text('Use some'),
-                onPressed: batches.isEmpty ? null : () => _use(context, ref),
+              const SizedBox(width: 12),
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.remove),
+                  label: const Text('Use some'),
+                  onPressed: batches.isEmpty ? null : () => _use(context, ref),
+                ),
               ),
-            ),
-          ]),
+            ],
+          ),
         ),
       ],
     );
@@ -174,10 +213,16 @@ class _BatchesCard extends ConsumerWidget {
   }
 
   Future<void> _use(BuildContext context, WidgetRef ref) async {
-    final qty = await _askNumber(context, 'Use how much (${item.baseUnit.label})?');
+    final qty = await _askNumber(
+      context,
+      'Use how much (${item.baseUnit.label})?',
+    );
     if (qty == null || qty <= 0) return;
-    final taken = await ref.read(pantryRepositoryProvider).consumeItemFifo(item.id, qty);
-    if (context.mounted) showSnack(context, 'Used ${formatQty(taken, item.baseUnit)}.');
+    final taken = await ref
+        .read(pantryRepositoryProvider)
+        .consumeItemFifo(item.id, qty);
+    if (context.mounted)
+      showSnack(context, 'Used ${formatQty(taken, item.baseUnit)}.');
   }
 
   Future<void> _addStock(BuildContext context, WidgetRef ref) async {
@@ -189,31 +234,48 @@ class _BatchesCard extends ConsumerWidget {
       builder: (_) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
           title: const Text('Add stock'),
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(
-              controller: qtyC,
-              autofocus: true,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(labelText: 'Quantity (${item.baseUnit.label})'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: priceC,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Price paid', prefixText: '€ '),
-            ),
-            const SizedBox(height: 8),
-            TextButton.icon(
-              icon: const Icon(Icons.event_outlined),
-              label: Text(expires == null ? 'Set expiry date' : formatDate(expires!)),
-              onPressed: () async {
-                final d = await pickFutureDate(context, initial: expires);
-                if (d != null) setState(() => expires = d);
-              },
-            ),
-          ]),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: qtyC,
+                autofocus: true,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: 'Quantity (${item.baseUnit.label})',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: priceC,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Price paid',
+                  prefixText: '€ ',
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextButton.icon(
+                icon: const Icon(Icons.event_outlined),
+                label: Text(
+                  expires == null ? 'Set expiry date' : formatDate(expires!),
+                ),
+                onPressed: () async {
+                  final d = await pickFutureDate(context, initial: expires);
+                  if (d != null) setState(() => expires = d);
+                },
+              ),
+            ],
+          ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
             FilledButton(
               style: FilledButton.styleFrom(minimumSize: const Size(88, 40)),
               onPressed: () => Navigator.pop(context, true),
@@ -228,7 +290,9 @@ class _BatchesCard extends ConsumerWidget {
     qtyC.dispose();
     priceC.dispose();
     if (ok != true || qty == null || qty <= 0) return;
-    await ref.read(pantryRepositoryProvider).addStockBatch(
+    await ref
+        .read(pantryRepositoryProvider)
+        .addStockBatch(
           itemId: item.id,
           qty: qty,
           pricePaid: price,
@@ -250,8 +314,14 @@ Future<double?> _askNumber(BuildContext context, String label) async {
         onSubmitted: (_) => Navigator.pop(context, true),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-        TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('OK')),
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('OK'),
+        ),
       ],
     ),
   );
@@ -266,7 +336,8 @@ class _PriceComparisonCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final prices = ref.watch(itemStorePricesProvider(item.id)).value ?? const [];
+    final prices =
+        ref.watch(itemStorePricesProvider(item.id)).value ?? const [];
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -277,7 +348,10 @@ class _PriceComparisonCard extends ConsumerWidget {
             if (prices.isEmpty)
               const Padding(
                 padding: EdgeInsets.all(16),
-                child: Text('No prices logged yet.', style: TextStyle(color: CornucopiaColors.mutedInk)),
+                child: Text(
+                  'No prices logged yet.',
+                  style: TextStyle(color: CornucopiaColors.mutedInk),
+                ),
               ),
             for (var i = 0; i < prices.length; i++)
               ListTile(
@@ -285,7 +359,9 @@ class _PriceComparisonCard extends ConsumerWidget {
                   '${prices[i].store.displayName} – ${formatEur(prices[i].observation.pricePaid)}'
                   ' (${formatUnitPrice(prices[i].observation.unitPrice, item.baseUnit)})',
                 ),
-                subtitle: prices[i].observation.isPromo ? const Text('Promo price') : null,
+                subtitle: prices[i].observation.isPromo
+                    ? const Text('Promo price')
+                    : null,
                 trailing: i == 0 && prices.length > 1
                     ? const StatusPill('Best Price', tone: PillTone.sage)
                     : null,
@@ -339,7 +415,8 @@ class _LogStorePriceSheetState extends ConsumerState<LogStorePriceSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final stores = ref.watch(supermarketsProvider).value ?? const <Supermarket>[];
+    final stores =
+        ref.watch(supermarketsProvider).value ?? const <Supermarket>[];
     final unit = widget.item.baseUnit.label;
     String? number(String? v) {
       final n = parseDecimal(v);
@@ -347,66 +424,92 @@ class _LogStorePriceSheetState extends ConsumerState<LogStorePriceSheet> {
     }
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, 24 + MediaQuery.viewInsetsOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        24 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
       child: Form(
         key: _form,
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Log store price', style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 16),
-          DropdownButtonFormField<int>(
-            initialValue: _storeId,
-            decoration: const InputDecoration(labelText: 'Supermarket'),
-            items: [for (final s in stores) DropdownMenuItem(value: s.id, child: Text(s.displayName))],
-            validator: (v) => v == null ? 'Choose a store' : null,
-            onChanged: (v) => setState(() => _storeId = v),
-          ),
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(
-              child: TextFormField(
-                controller: _pack,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(labelText: 'Pack size ($unit)'),
-                validator: number,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Log store price',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<int>(
+              initialValue: _storeId,
+              decoration: const InputDecoration(labelText: 'Supermarket'),
+              items: [
+                for (final s in stores)
+                  DropdownMenuItem(value: s.id, child: Text(s.displayName)),
+              ],
+              validator: (v) => v == null ? 'Choose a store' : null,
+              onChanged: (v) => setState(() => _storeId = v),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _pack,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: InputDecoration(labelText: 'Pack size ($unit)'),
+                    validator: number,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextFormField(
+                    controller: _price,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Price',
+                      prefixText: '€ ',
+                    ),
+                    validator: number,
+                  ),
+                ),
+              ],
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Promotional price'),
+              value: _promo,
+              onChanged: (v) => setState(() => _promo = v),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () async {
+                  if (!_form.currentState!.validate()) return;
+                  await ref
+                      .read(pantryRepositoryProvider)
+                      .logStorePrice(
+                        itemId: widget.item.id,
+                        supermarketId: _storeId!,
+                        packQty: parseDecimal(_pack.text)!,
+                        pricePaid: parseDecimal(_price.text)!,
+                        baseUnit: widget.item.baseUnit,
+                        isPromo: _promo,
+                        barcode: widget.item.barcode,
+                      );
+                  if (context.mounted) Navigator.pop(context);
+                },
+                child: const Text('Save price'),
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: TextFormField(
-                controller: _price,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Price', prefixText: '€ '),
-                validator: number,
-              ),
-            ),
-          ]),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Promotional price'),
-            value: _promo,
-            onChanged: (v) => setState(() => _promo = v),
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: () async {
-                if (!_form.currentState!.validate()) return;
-                await ref.read(pantryRepositoryProvider).logStorePrice(
-                      itemId: widget.item.id,
-                      supermarketId: _storeId!,
-                      packQty: parseDecimal(_pack.text)!,
-                      pricePaid: parseDecimal(_price.text)!,
-                      baseUnit: widget.item.baseUnit,
-                      isPromo: _promo,
-                      barcode: widget.item.barcode,
-                    );
-                if (context.mounted) Navigator.pop(context);
-              },
-              child: const Text('Save price'),
-            ),
-          ),
-        ]),
+          ],
+        ),
       ),
     );
   }
@@ -421,8 +524,12 @@ class _RestockCard extends ConsumerStatefulWidget {
 }
 
 class _RestockCardState extends ConsumerState<_RestockCard> {
-  late final _min = TextEditingController(text: formatQtyNumber(widget.item.minStockQty));
-  late final _restock = TextEditingController(text: formatQtyNumber(widget.item.defaultRestockQty));
+  late final _min = TextEditingController(
+    text: formatQtyNumber(widget.item.minStockQty),
+  );
+  late final _restock = TextEditingController(
+    text: formatQtyNumber(widget.item.defaultRestockQty),
+  );
 
   @override
   void dispose() {
@@ -435,11 +542,15 @@ class _RestockCardState extends ConsumerState<_RestockCard> {
     final min = parseDecimal(_min.text);
     final restock = parseDecimal(_restock.text);
     if (min == null || restock == null || min < 0 || restock <= 0) return;
-    await ref.read(pantryRepositoryProvider).updateItem(widget.item.copyWith(
-          autoRestock: autoRestock ?? widget.item.autoRestock,
-          minStockQty: min,
-          defaultRestockQty: restock,
-        ));
+    await ref
+        .read(pantryRepositoryProvider)
+        .updateItem(
+          widget.item.copyWith(
+            autoRestock: autoRestock ?? widget.item.autoRestock,
+            minStockQty: min,
+            defaultRestockQty: restock,
+          ),
+        );
   }
 
   @override
@@ -457,33 +568,39 @@ class _RestockCardState extends ConsumerState<_RestockCard> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-          child: Row(children: [
-            Expanded(
-              child: TextField(
-                controller: _min,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(labelText: 'Minimum ($unit)'),
-                onEditingComplete: () {
-                  FocusScope.of(context).unfocus();
-                  _save();
-                },
-                onTapOutside: (_) => _save(),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _min,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(labelText: 'Minimum ($unit)'),
+                  onEditingComplete: () {
+                    FocusScope.of(context).unfocus();
+                    _save();
+                  },
+                  onTapOutside: (_) => _save(),
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: TextField(
-                controller: _restock,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(labelText: 'Restock by ($unit)'),
-                onEditingComplete: () {
-                  FocusScope.of(context).unfocus();
-                  _save();
-                },
-                onTapOutside: (_) => _save(),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextField(
+                  controller: _restock,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(labelText: 'Restock by ($unit)'),
+                  onEditingComplete: () {
+                    FocusScope.of(context).unfocus();
+                    _save();
+                  },
+                  onTapOutside: (_) => _save(),
+                ),
               ),
-            ),
-          ]),
+            ],
+          ),
         ),
       ],
     );

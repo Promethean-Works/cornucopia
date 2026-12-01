@@ -49,12 +49,21 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
   }
 
   Future<void> _pickImage() async {
-    final picked = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 85);
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1600,
+      imageQuality: 85,
+    );
     if (picked == null) return;
     // Copy into app storage so the photo outlives the picker's temp file.
-    final dir = Directory(p.join((await getApplicationDocumentsDirectory()).path, 'recipe_images'));
+    final dir = Directory(
+      p.join((await getApplicationDocumentsDirectory()).path, 'recipe_images'),
+    );
     await dir.create(recursive: true);
-    final dest = p.join(dir.path, '${DateTime.now().millisecondsSinceEpoch}${p.extension(picked.path)}');
+    final dest = p.join(
+      dir.path,
+      '${DateTime.now().millisecondsSinceEpoch}${p.extension(picked.path)}',
+    );
     await File(picked.path).copy(dest);
     setState(() => _imagePath = dest);
   }
@@ -71,11 +80,17 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
       return;
     }
     setState(() => _saving = true);
-    final id = await ref.read(recipeRepositoryProvider).createRecipe(
+    final id = await ref
+        .read(recipeRepositoryProvider)
+        .createRecipe(
           title: _title.text,
           prepMinutes: int.parse(_minutes.text.trim()),
           servings: int.parse(_servings.text.trim()),
-          steps: _steps.text.split('\n').map((s) => s.trim()).where((s) => s.isNotEmpty).toList(),
+          steps: _steps.text
+              .split('\n')
+              .map((s) => s.trim())
+              .where((s) => s.isNotEmpty)
+              .toList(),
           ingredients: ingredients,
           imagePath: _imagePath,
         );
@@ -84,7 +99,9 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final items = ref.watch(pantryEntriesProvider).value?.map((e) => e.item).toList() ?? const <Item>[];
+    final items =
+        ref.watch(pantryEntriesProvider).value?.map((e) => e.item).toList() ??
+        const <Item>[];
     String? positiveInt(String? v) {
       final n = int.tryParse((v ?? '').trim());
       return n == null || n <= 0 ? 'Enter a whole number' : null;
@@ -92,7 +109,10 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
 
     return CornucopiaPage(
       title: 'New recipe',
-      leading: HeaderIconButton(icon: Icons.arrow_back, onPressed: () => context.pop()),
+      leading: HeaderIconButton(
+        icon: Icons.arrow_back,
+        onPressed: () => context.pop(),
+      ),
       bottomBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
@@ -111,14 +131,20 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
               onTap: _pickImage,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(16),
-                child: Stack(children: [
-                  RecipeImage(path: _imagePath, height: 150),
-                  const Positioned(
-                    right: 8,
-                    bottom: 8,
-                    child: StatusPill('Choose photo', tone: PillTone.neutral, icon: Icons.photo_outlined),
-                  ),
-                ]),
+                child: Stack(
+                  children: [
+                    RecipeImage(path: _imagePath, height: 150),
+                    const Positioned(
+                      right: 8,
+                      bottom: 8,
+                      child: StatusPill(
+                        'Choose photo',
+                        tone: PillTone.neutral,
+                        icon: Icons.photo_outlined,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -129,62 +155,85 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
               validator: (v) => (v ?? '').trim().isEmpty ? 'Required' : null,
             ),
             const SizedBox(height: 12),
-            Row(children: [
-              Expanded(
-                child: TextFormField(
-                  controller: _minutes,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Prep minutes'),
-                  validator: positiveInt,
+            Row(
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _minutes,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Prep minutes',
+                    ),
+                    validator: positiveInt,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextFormField(
-                  controller: _servings,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Servings'),
-                  validator: positiveInt,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextFormField(
+                    controller: _servings,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Servings'),
+                    validator: positiveInt,
+                  ),
                 ),
-              ),
-            ]),
+              ],
+            ),
             const SizedBox(height: 24),
             Text('Ingredients', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             if (items.isEmpty)
-              const Text('Add pantry items first; recipes are built from your item catalog.',
-                  style: TextStyle(color: CornucopiaColors.mutedInk)),
+              const Text(
+                'Add pantry items first; recipes are built from your item catalog.',
+                style: TextStyle(color: CornucopiaColors.mutedInk),
+              ),
             for (var i = 0; i < _rows.length; i++)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(
-                    flex: 3,
-                    child: DropdownButtonFormField<Item>(
-                      initialValue: _rows[i].item,
-                      isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'Item'),
-                      items: [
-                        for (final it in items)
-                          DropdownMenuItem(value: it, child: Text(it.name, overflow: TextOverflow.ellipsis)),
-                      ],
-                      onChanged: (v) => setState(() => _rows[i].item = v),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: DropdownButtonFormField<Item>(
+                        initialValue: _rows[i].item,
+                        isExpanded: true,
+                        decoration: const InputDecoration(labelText: 'Item'),
+                        items: [
+                          for (final it in items)
+                            DropdownMenuItem(
+                              value: it,
+                              child: Text(
+                                it.name,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: (v) => setState(() => _rows[i].item = v),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    flex: 2,
-                    child: TextFormField(
-                      controller: _rows[i].qty,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: InputDecoration(labelText: 'Qty (${_rows[i].item?.baseUnit.label ?? '…'})'),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 2,
+                      child: TextFormField(
+                        controller: _rows[i].qty,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: InputDecoration(
+                          labelText:
+                              'Qty (${_rows[i].item?.baseUnit.label ?? '…'})',
+                        ),
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.remove_circle_outline),
-                    onPressed: _rows.length == 1 ? null : () => setState(() => _rows.removeAt(i).qty.dispose()),
-                  ),
-                ]),
+                    IconButton(
+                      icon: const Icon(Icons.remove_circle_outline),
+                      onPressed: _rows.length == 1
+                          ? null
+                          : () =>
+                                setState(() => _rows.removeAt(i).qty.dispose()),
+                    ),
+                  ],
+                ),
               ),
             TextButton.icon(
               icon: const Icon(Icons.add),

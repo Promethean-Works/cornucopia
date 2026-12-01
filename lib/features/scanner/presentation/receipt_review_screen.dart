@@ -41,12 +41,17 @@ class ReceiptReviewScreen extends ConsumerStatefulWidget {
   final ParsedReceipt receipt;
 
   @override
-  ConsumerState<ReceiptReviewScreen> createState() => _ReceiptReviewScreenState();
+  ConsumerState<ReceiptReviewScreen> createState() =>
+      _ReceiptReviewScreenState();
 }
 
 class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
-  late final TextEditingController _store =
-      TextEditingController(text: widget.receipt.storeText ?? widget.receipt.supermarket?.displayName ?? '');
+  late final TextEditingController _store = TextEditingController(
+    text:
+        widget.receipt.storeText ??
+        widget.receipt.supermarket?.displayName ??
+        '',
+  );
   late DateTime _date = widget.receipt.date ?? DateTime.now();
   List<_ReviewLine>? _lines;
   List<Item> _items = const [];
@@ -79,15 +84,17 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
       } else {
         qty = item?.defaultRestockQty ?? 1;
       }
-      lines.add(_ReviewLine(
-        parsed: p,
-        item: item,
-        newName: _titleCase(p.description),
-        category: item?.financeCategory ?? FinanceCategory.groceriesFood,
-        unit: unit,
-        qty: qty,
-        price: p.price,
-      ));
+      lines.add(
+        _ReviewLine(
+          parsed: p,
+          item: item,
+          newName: _titleCase(p.description),
+          category: item?.financeCategory ?? FinanceCategory.groceriesFood,
+          unit: unit,
+          qty: qty,
+          price: p.price,
+        ),
+      );
     }
     if (mounted) {
       setState(() {
@@ -103,7 +110,8 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
       .map((w) => w[0].toUpperCase() + w.substring(1).toLowerCase())
       .join(' ');
 
-  double get _sum => _lines!.where((l) => l.include).fold<double>(0, (s, l) => s + l.price);
+  double get _sum =>
+      _lines!.where((l) => l.include).fold<double>(0, (s, l) => s + l.price);
 
   /// Prefer the printed total when every line is kept (it also covers lines OCR
   /// missed); otherwise the sum of the kept lines.
@@ -127,10 +135,12 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
       for (final l in included) {
         var id = l.item?.id;
         if (id == null) {
-          id = (await pantry.findByName(l.newName))?.id ??
+          id =
+              (await pantry.findByName(l.newName))?.id ??
               await pantry.addItem(
                 name: l.newName,
-                pantrySection: l.category == FinanceCategory.householdCleaning ||
+                pantrySection:
+                    l.category == FinanceCategory.householdCleaning ||
                         l.category == FinanceCategory.personalCare ||
                         l.category == FinanceCategory.petSupplies
                     ? 'Household'
@@ -139,13 +149,21 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
                 baseUnit: l.unit,
               );
         } else if (l.item!.financeCategory != l.category) {
-          await pantry.updateItem(l.item!.copyWith(financeCategory: l.category));
+          await pantry.updateItem(
+            l.item!.copyWith(financeCategory: l.category),
+          );
         }
         await ocr.learnAlias(l.parsed.description, id);
-        checkoutLines.add(CheckoutLine(itemId: id, qty: l.qty, pricePaid: l.price));
+        checkoutLines.add(
+          CheckoutLine(itemId: id, qty: l.qty, pricePaid: l.price),
+        );
       }
-      final name = _store.text.trim().isEmpty ? 'Unknown store' : _store.text.trim();
-      await ref.read(shoppingRepositoryProvider).logPurchase(
+      final name = _store.text.trim().isEmpty
+          ? 'Unknown store'
+          : _store.text.trim();
+      await ref
+          .read(shoppingRepositoryProvider)
+          .logPurchase(
             storeName: name,
             supermarketId: widget.receipt.supermarket?.id,
             purchasedAt: DateTime(_date.year, _date.month, _date.day, 12),
@@ -154,7 +172,10 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
           );
       if (!mounted) return;
       context.go('/pantry');
-      showSnack(context, 'Added ${included.length} item${included.length == 1 ? '' : 's'} to your pantry.');
+      showSnack(
+        context,
+        'Added ${included.length} item${included.length == 1 ? '' : 's'} to your pantry.',
+      );
     } catch (e) {
       if (mounted) {
         setState(() => _saving = false);
@@ -177,7 +198,10 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
     final lines = _lines;
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.pop()),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => context.pop(),
+        ),
         title: const Text('Review Scanned Receipt'),
       ),
       bottomNavigationBar: lines == null
@@ -201,61 +225,99 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
                   color: const Color(0xFFF1EFE8),
                   child: Padding(
                     padding: const EdgeInsets.all(16),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Store Summary', style: Theme.of(context).textTheme.titleLarge),
-                      const SizedBox(height: 8),
-                      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            TextField(
-                              controller: _store,
-                              textCapitalization: TextCapitalization.words,
-                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
-                              decoration: const InputDecoration(
-                                hintText: 'Store name',
-                                isDense: true,
-                                filled: false,
-                                border: InputBorder.none,
-                                enabledBorder: InputBorder.none,
-                                contentPadding: EdgeInsets.zero,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Store Summary',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  TextField(
+                                    controller: _store,
+                                    textCapitalization:
+                                        TextCapitalization.words,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 17,
+                                    ),
+                                    decoration: const InputDecoration(
+                                      hintText: 'Store name',
+                                      isDense: true,
+                                      filled: false,
+                                      border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      contentPadding: EdgeInsets.zero,
+                                    ),
+                                  ),
+                                  TextButton.icon(
+                                    style: TextButton.styleFrom(
+                                      padding: EdgeInsets.zero,
+                                      minimumSize: const Size(0, 32),
+                                    ),
+                                    icon: const Icon(
+                                      Icons.event_outlined,
+                                      size: 18,
+                                    ),
+                                    label: Text(formatDate(_date)),
+                                    onPressed: () async {
+                                      final d = await showDatePicker(
+                                        context: context,
+                                        initialDate: _date,
+                                        firstDate: DateTime(2000),
+                                        lastDate: DateTime.now(),
+                                      );
+                                      if (d != null) setState(() => _date = d);
+                                    },
+                                  ),
+                                ],
                               ),
                             ),
-                            TextButton.icon(
-                              style: TextButton.styleFrom(
-                                  padding: EdgeInsets.zero, minimumSize: const Size(0, 32)),
-                              icon: const Icon(Icons.event_outlined, size: 18),
-                              label: Text(formatDate(_date)),
-                              onPressed: () async {
-                                final d = await showDatePicker(
-                                  context: context,
-                                  initialDate: _date,
-                                  firstDate: DateTime(2000),
-                                  lastDate: DateTime.now(),
-                                );
-                                if (d != null) setState(() => _date = d);
-                              },
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  'Total: ${formatEur(_total)}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 17,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                const StatusPill(
+                                  'Finance Sync Ready',
+                                  icon: Icons.sync,
+                                ),
+                              ],
                             ),
-                          ]),
+                          ],
                         ),
-                        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                          Text('Total: ${formatEur(_total)}',
-                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
-                          const SizedBox(height: 6),
-                          const StatusPill('Finance Sync Ready', icon: Icons.sync),
-                        ]),
-                      ]),
-                    ]),
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 20),
-                Text('Extracted Line Items',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleLarge
-                        ?.copyWith(color: CornucopiaColors.primary, fontWeight: FontWeight.w600)),
+                Text(
+                  'Extracted Line Items',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    color: CornucopiaColors.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 for (final line in lines)
-                  _LineTile(line: line, onEdit: () => _edit(line), onToggle: (v) => setState(() => line.include = v)),
+                  _LineTile(
+                    line: line,
+                    onEdit: () => _edit(line),
+                    onToggle: (v) => setState(() => line.include = v),
+                  ),
               ],
             ),
     );
@@ -263,7 +325,11 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
 }
 
 class _LineTile extends StatelessWidget {
-  const _LineTile({required this.line, required this.onEdit, required this.onToggle});
+  const _LineTile({
+    required this.line,
+    required this.onEdit,
+    required this.onToggle,
+  });
   final _ReviewLine line;
   final VoidCallback onEdit;
   final ValueChanged<bool> onToggle;
@@ -271,57 +337,92 @@ class _LineTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lowConfidence = !line.isNew && line.parsed.matchScore < 0.7;
-    return Column(children: [
-      InkWell(
-        onTap: onEdit,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            IconButton(
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-              tooltip: line.include ? 'Included' : 'Skipped',
-              icon: Icon(
-                line.include ? Icons.check_circle : Icons.circle_outlined,
-                color: line.include ? CornucopiaColors.sage : CornucopiaColors.mutedInk,
-                size: 32,
-              ),
-              onPressed: () => onToggle(!line.include),
-            ),
-            const SizedBox(width: 4),
-            Expanded(
-              child: Opacity(
-                opacity: line.include ? 1 : 0.5,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(line.parsed.rawText.toUpperCase(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontStyle: FontStyle.italic, color: CornucopiaColors.mutedInk, fontSize: 15)),
-                  const SizedBox(height: 6),
-                  Row(children: [
-                    Expanded(
-                      child: Text(
-                        '${line.displayName} (${formatQty(line.qty, line.unit)})',
-                        style: const TextStyle(fontSize: 17),
-                      ),
+    return Column(
+      children: [
+        InkWell(
+          onTap: onEdit,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 44,
+                    height: 44,
+                  ),
+                  tooltip: line.include ? 'Included' : 'Skipped',
+                  icon: Icon(
+                    line.include ? Icons.check_circle : Icons.circle_outlined,
+                    color: line.include
+                        ? CornucopiaColors.sage
+                        : CornucopiaColors.mutedInk,
+                    size: 32,
+                  ),
+                  onPressed: () => onToggle(!line.include),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Opacity(
+                    opacity: line.include ? 1 : 0.5,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          line.parsed.rawText.toUpperCase(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontStyle: FontStyle.italic,
+                            color: CornucopiaColors.mutedInk,
+                            fontSize: 15,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${line.displayName} (${formatQty(line.qty, line.unit)})',
+                                style: const TextStyle(fontSize: 17),
+                              ),
+                            ),
+                            Text(
+                              formatEur(line.price),
+                              style: const TextStyle(fontSize: 17),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            StatusPill(
+                              line.category.label,
+                              icon: categoryIcon(line.category),
+                            ),
+                            if (line.isNew)
+                              const StatusPill('New item', tone: PillTone.gold),
+                            if (lowConfidence)
+                              const StatusPill(
+                                'Check match',
+                                tone: PillTone.terracotta,
+                              ),
+                          ],
+                        ),
+                      ],
                     ),
-                    Text(formatEur(line.price), style: const TextStyle(fontSize: 17)),
-                  ]),
-                  const SizedBox(height: 6),
-                  Wrap(spacing: 6, runSpacing: 4, children: [
-                    StatusPill(line.category.label, icon: categoryIcon(line.category)),
-                    if (line.isNew) const StatusPill('New item', tone: PillTone.gold),
-                    if (lowConfidence) const StatusPill('Check match', tone: PillTone.terracotta),
-                  ]),
-                ]),
-              ),
+                  ),
+                ),
+              ],
             ),
-          ]),
+          ),
         ),
-      ),
-      const Divider(),
-    ]);
+        const Divider(),
+      ],
+    );
   }
 }
 
@@ -338,8 +439,12 @@ class _LineEditorState extends State<_LineEditor> {
   static const _newItem = -1;
   late int _choice = widget.line.item?.id ?? _newItem;
   late final _name = TextEditingController(text: widget.line.newName);
-  late final _qty = TextEditingController(text: formatQtyNumber(widget.line.qty));
-  late final _price = TextEditingController(text: widget.line.price.toStringAsFixed(2));
+  late final _qty = TextEditingController(
+    text: formatQtyNumber(widget.line.qty),
+  );
+  late final _price = TextEditingController(
+    text: widget.line.price.toStringAsFixed(2),
+  );
   late FinanceCategory _category = widget.line.category;
   late BaseUnit _unit = widget.line.unit;
 
@@ -380,72 +485,110 @@ class _LineEditorState extends State<_LineEditor> {
     final sel = _selected;
     final unit = sel?.baseUnit ?? _unit;
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        20 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
       child: SingleChildScrollView(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text(widget.line.parsed.rawText,
-              style: const TextStyle(fontStyle: FontStyle.italic, color: CornucopiaColors.mutedInk)),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<int>(
-            initialValue: _choice,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Pantry item'),
-            items: [
-              const DropdownMenuItem(value: _newItem, child: Text('➕ New item…')),
-              for (final i in widget.items) DropdownMenuItem(value: i.id, child: Text(i.name)),
-            ],
-            onChanged: (v) => setState(() {
-              _choice = v ?? _newItem;
-              final s = _selected;
-              if (s != null) _category = s.financeCategory;
-            }),
-          ),
-          if (sel == null) ...[
-            const SizedBox(height: 12),
-            TextField(
-              controller: _name,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'New item name'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              widget.line.parsed.rawText,
+              style: const TextStyle(
+                fontStyle: FontStyle.italic,
+                color: CornucopiaColors.mutedInk,
+              ),
             ),
             const SizedBox(height: 12),
-            SegmentedButton<BaseUnit>(
-              segments: const [
-                ButtonSegment(value: BaseUnit.g, label: Text('grams')),
-                ButtonSegment(value: BaseUnit.ml, label: Text('ml')),
-                ButtonSegment(value: BaseUnit.pcs, label: Text('pieces')),
+            DropdownButtonFormField<int>(
+              initialValue: _choice,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Pantry item'),
+              items: [
+                const DropdownMenuItem(
+                  value: _newItem,
+                  child: Text('➕ New item…'),
+                ),
+                for (final i in widget.items)
+                  DropdownMenuItem(value: i.id, child: Text(i.name)),
               ],
-              selected: {_unit},
-              onSelectionChanged: (s) => setState(() => _unit = s.first),
+              onChanged: (v) => setState(() {
+                _choice = v ?? _newItem;
+                final s = _selected;
+                if (s != null) _category = s.financeCategory;
+              }),
+            ),
+            if (sel == null) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _name,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'New item name'),
+              ),
+              const SizedBox(height: 12),
+              SegmentedButton<BaseUnit>(
+                segments: const [
+                  ButtonSegment(value: BaseUnit.g, label: Text('grams')),
+                  ButtonSegment(value: BaseUnit.ml, label: Text('ml')),
+                  ButtonSegment(value: BaseUnit.pcs, label: Text('pieces')),
+                ],
+                selected: {_unit},
+                onSelectionChanged: (s) => setState(() => _unit = s.first),
+              ),
+            ],
+            const SizedBox(height: 12),
+            DropdownButtonFormField<FinanceCategory>(
+              initialValue: _category,
+              decoration: const InputDecoration(labelText: 'Finance category'),
+              items: [
+                for (final c in FinanceCategory.values)
+                  DropdownMenuItem(value: c, child: Text(c.label)),
+              ],
+              onChanged: (v) => setState(() => _category = v!),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _qty,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: 'Quantity (${unit.label})',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: _price,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Price',
+                      prefixText: '€ ',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: _apply,
+                child: const Text('Apply'),
+              ),
             ),
           ],
-          const SizedBox(height: 12),
-          DropdownButtonFormField<FinanceCategory>(
-            initialValue: _category,
-            decoration: const InputDecoration(labelText: 'Finance category'),
-            items: [for (final c in FinanceCategory.values) DropdownMenuItem(value: c, child: Text(c.label))],
-            onChanged: (v) => setState(() => _category = v!),
-          ),
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(
-              child: TextField(
-                controller: _qty,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(labelText: 'Quantity (${unit.label})'),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: TextField(
-                controller: _price,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Price', prefixText: '€ '),
-              ),
-            ),
-          ]),
-          const SizedBox(height: 20),
-          SizedBox(width: double.infinity, child: FilledButton(onPressed: _apply, child: const Text('Apply'))),
-        ]),
+        ),
       ),
     );
   }
