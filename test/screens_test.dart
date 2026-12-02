@@ -159,7 +159,15 @@ void main() {
     await settle(tester);
     expect(find.text('Review Scanned Receipt'), findsOneWidget);
     expect(find.text('Total: €5.75'), findsOneWidget);
-    expect(find.textContaining('Whole Milk (2000ml)'), findsOneWidget);
+    // each line shows what the receipt says, labelled: qty, unit price, total
+    expect(find.text('Whole Milk'), findsOneWidget);
+    expect(find.text('QTY'), findsNWidgets(2));
+    expect(find.text('UNIT PRICE'), findsNWidgets(2));
+    expect(find.text('TOTAL'), findsNWidgets(2));
+    expect(find.text('€1.15'), findsOneWidget); // 2 x 1.15
+    expect(find.text('€2.30'), findsOneWidget);
+    // ...and the pantry amount is kept apart from the receipt quantity
+    expect(find.text('Adds 2000ml to the pantry'), findsOneWidget);
     expect(find.text('New item'), findsOneWidget); // detergent has no match
     expect(find.text('Finance Sync Ready'), findsOneWidget);
 

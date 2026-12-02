@@ -9,6 +9,7 @@ import '../../../core/utils/format.dart';
 import '../../../core/widgets/common.dart';
 import '../../pantry/presentation/item_form_sheet.dart' show formatQtyNumber;
 import '../../shopping/domain/shopping_models.dart';
+import '../data/receipt_check.dart';
 import '../domain/receipt_models.dart';
 
 /// Editable state for one OCR line.
@@ -33,6 +34,24 @@ class _ReviewLine {
   bool include = true;
 
   String get displayName => item?.name ?? newName;
+
+  /// Quantity as the receipt counts it: units, or kilograms when weighed.
+  String get receiptQtyText => parsed.weighed
+      ? '${formatQtyNumber(parsed.receiptQty)} kg'
+      : '${parsed.count}';
+
+  /// Unit price, rebuilt from the total when the price was edited.
+  double get unitPrice => (price - parsed.price).abs() < 0.005
+      ? parsed.displayUnitPrice
+      : (parsed.receiptQty > 0 ? price / parsed.receiptQty : price);
+
+  /// What lands in the pantry, when that is not simply the receipt quantity.
+  String? get pantryNote {
+    final pantry = formatQty(qty, unit);
+    final onReceipt = parsed.weighed ? receiptQtyText : '${parsed.count}';
+    return pantry == onReceipt ? null : 'Adds $pantry to the pantry';
+  }
+
   bool get isNew => item == null;
 }
 
@@ -303,6 +322,33 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
                     ),
                   ),
                 ),
+                if (widget.receipt.notice != null) ...[
+                  const SizedBox(height: 12),
+                  _Banner(
+                    icon: Icons.info_outline,
+                    color: CornucopiaColors.gold,
+                    text: widget.receipt.notice!,
+                  ),
+                ],
+                if (TotalDifference.of(_sum, widget.receipt.total)
+                    case final diff?) ...[
+                  const SizedBox(height: 12),
+                  diff.matches
+                      ? _Banner(
+                          icon: Icons.check_circle_outline,
+                          color: CornucopiaColors.sage,
+                          text:
+                              'Items match the receipt total '
+                              '(${formatEur(diff.printed)}).',
+                        )
+                      : _Banner(
+                          icon: Icons.warning_amber_rounded,
+                          color: diff.large
+                              ? CornucopiaColors.terracotta
+                              : CornucopiaColors.gold,
+                          text: diff.message,
+                        ),
+                ],
                 const SizedBox(height: 20),
                 Text(
                   'Extracted Line Items',
@@ -322,6 +368,82 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
             ),
     );
   }
+}
+
+/// Quantity, unit price and total of one line, each labelled.
+class _AmountRow extends StatelessWidget {
+  const _AmountRow({required this.line});
+  final _ReviewLine line;
+
+  @override
+  Widget build(BuildContext context) {
+    const label = TextStyle(
+      fontSize: 11,
+      letterSpacing: 0.6,
+      color: CornucopiaColors.mutedInk,
+    );
+    const value = TextStyle(fontSize: 16);
+    Widget cell(
+      String title,
+      String text, {
+      bool end = false,
+      bool bold = false,
+    }) => Column(
+      crossAxisAlignment: end
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
+      children: [
+        Text(title.toUpperCase(), style: label),
+        const SizedBox(height: 2),
+        Text(
+          text,
+          style: bold ? value.copyWith(fontWeight: FontWeight.w700) : value,
+        ),
+      ],
+    );
+    return Row(
+      children: [
+        Expanded(flex: 3, child: cell('Qty', line.receiptQtyText)),
+        Expanded(
+          flex: 4,
+          child: cell(
+            line.parsed.weighed ? 'Price / kg' : 'Unit price',
+            formatEur(line.unitPrice),
+          ),
+        ),
+        Expanded(
+          flex: 3,
+          child: cell('Total', formatEur(line.price), end: true, bold: true),
+        ),
+      ],
+    );
+  }
+}
+
+/// A tinted message box above the line items.
+class _Banner extends StatelessWidget {
+  const _Banner({required this.icon, required this.color, required this.text});
+  final IconData icon;
+  final Color color;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.14),
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: color.withValues(alpha: 0.5)),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, color: color, size: 20),
+        const SizedBox(width: 10),
+        Expanded(child: Text(text, style: const TextStyle(fontSize: 13.5))),
+      ],
+    ),
+  );
 }
 
 class _LineTile extends StatelessWidget {
@@ -380,20 +502,25 @@ class _LineTile extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 6),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                '${line.displayName} (${formatQty(line.qty, line.unit)})',
-                                style: const TextStyle(fontSize: 17),
-                              ),
-                            ),
-                            Text(
-                              formatEur(line.price),
-                              style: const TextStyle(fontSize: 17),
-                            ),
-                          ],
+                        Text(
+                          line.displayName,
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
+                        const SizedBox(height: 8),
+                        _AmountRow(line: line),
+                        if (line.pantryNote != null) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            line.pantryNote!,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: CornucopiaColors.mutedInk,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 6),
                         Wrap(
                           spacing: 6,
