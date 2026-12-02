@@ -401,8 +401,9 @@ class _DualScannerScreenState extends ConsumerState<DualScannerScreen>
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: Colors.white,
+                        fontFamily: 'LibreBaskerville',
                         fontSize: 20,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
