@@ -32,3 +32,14 @@ jobs:
       - run: flutter analyze --no-fatal-infos
 
       - run: flutter test
+
+  # Single stable check name for the branch ruleset to require.
+  ci-ok:
+    if: always()
+    needs: [ci]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every CI job to succeed
+        env:
+          RESULT: ${{ needs.ci.result }}
+        run: test "$RESULT" = "success"
