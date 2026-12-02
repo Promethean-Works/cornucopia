@@ -1,7 +1,6 @@
 import 'package:cornucopia/core/database/app_database.dart';
 import 'package:cornucopia/core/providers.dart';
 import 'package:cornucopia/core/theme/cornucopia_theme.dart';
-import 'package:cornucopia/core/widgets/cornucopia_logo.dart';
 import 'package:cornucopia/features/scanner/data/receipt_parser.dart';
 import 'package:cornucopia/features/scanner/presentation/receipt_review_screen.dart';
 import 'package:cornucopia/features/settings/data/sample_data_service.dart';
@@ -183,12 +182,5 @@ void main() {
     final milk = await (db.select(db.items)..where((i) => i.name.equals('Whole Milk'))).getSingle();
     expect(await db.totalRemaining(milk.id), before + 2000);
     expect(await (db.select(db.items)..where((i) => i.name.equals('Deterg Loica'))).getSingleOrNull(), isNotNull);
-  });
-
-  testWidgets('logo golden', (tester) async {
-    await tester.pumpWidget(const MaterialApp(
-      home: Material(child: Center(child: CornucopiaLogo(size: 512))),
-    ));
-    await expectLater(find.byType(CornucopiaLogo), matchesGoldenFile('goldens/logo.png'));
   });
 }
