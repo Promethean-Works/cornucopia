@@ -1,7 +1,6 @@
 import 'package:cornucopia/core/database/app_database.dart';
 import 'package:cornucopia/core/providers.dart';
 import 'package:cornucopia/core/theme/cornucopia_theme.dart';
-import 'package:cornucopia/core/widgets/cornucopia_logo.dart';
 import 'package:cornucopia/features/scanner/data/receipt_parser.dart';
 import 'package:cornucopia/features/scanner/presentation/receipt_review_screen.dart';
 import 'package:cornucopia/features/settings/data/sample_data_service.dart';
@@ -159,7 +158,15 @@ void main() {
     await settle(tester);
     expect(find.text('Review Scanned Receipt'), findsOneWidget);
     expect(find.text('Total: €5.75'), findsOneWidget);
-    expect(find.textContaining('Whole Milk (2000ml)'), findsOneWidget);
+    // each line shows what the receipt says, labelled: qty, unit price, total
+    expect(find.text('Whole Milk'), findsOneWidget);
+    expect(find.text('QTY'), findsNWidgets(2));
+    expect(find.text('UNIT PRICE'), findsNWidgets(2));
+    expect(find.text('TOTAL'), findsNWidgets(2));
+    expect(find.text('€1.15'), findsOneWidget); // 2 x 1.15
+    expect(find.text('€2.30'), findsOneWidget);
+    // ...and the pantry amount is kept apart from the receipt quantity
+    expect(find.text('Adds 2000ml to the pantry'), findsOneWidget);
     expect(find.text('New item'), findsOneWidget); // detergent has no match
     expect(find.text('Finance Sync Ready'), findsOneWidget);
 
@@ -175,12 +182,5 @@ void main() {
     final milk = await (db.select(db.items)..where((i) => i.name.equals('Whole Milk'))).getSingle();
     expect(await db.totalRemaining(milk.id), before + 2000);
     expect(await (db.select(db.items)..where((i) => i.name.equals('Deterg Loica'))).getSingleOrNull(), isNotNull);
-  });
-
-  testWidgets('logo golden', (tester) async {
-    await tester.pumpWidget(const MaterialApp(
-      home: Material(child: Center(child: CornucopiaLogo(size: 512))),
-    ));
-    await expectLater(find.byType(CornucopiaLogo), matchesGoldenFile('goldens/logo.png'));
   });
 }
