@@ -59,9 +59,9 @@
   <h2>A pantry app that keeps to itself</h2>
   <p class="sub">Most kitchen apps want an account and a subscription. Cornucopia keeps everything in an SQLite database on your phone.</p>
   <div class="grid">
-    <div class="card"><h3>Offline-first</h3><p>Everything works without a connection. Only the optional barcode lookup talks to the network, and it caches results.</p></div>
+    <div class="card"><h3>Offline-first</h3><p>Everything works without a connection. Only the optional barcode lookup and the one-time receipt model download use the network.</p></div>
     <div class="card"><h3>No accounts, no keys</h3><p>Nothing to sign up for, no API keys to manage, no subscription to cancel.</p></div>
-    <div class="card"><h3>Private by design</h3><p>Receipt OCR runs on the device. Your purchases and spending never leave it unless you export them.</p></div>
+    <div class="card"><h3>Private by design</h3><p>Receipt reading runs on the device. Your purchases and spending never leave it unless you export them.</p></div>
     <div class="card"><h3>Open source</h3><p>Licensed under the Apache License 2.0. Read it, build it, change it.</p></div>
   </div>
 </div></section>
@@ -98,8 +98,8 @@
   <div class="feature">
     <div class="text">
       <h3>Barcode and receipt scanner</h3>
-      <p>Scan a barcode to fill in a product from <a href="https://world.openfoodfacts.org">Open Food Facts</a>, a free keyless API. Photograph a receipt and on-device OCR reads the lines.</p>
-      <ul><li>Receipt abbreviations are learned: confirm once, matched forever</li><li>Works with Portuguese receipts and English item names</li><li>Lookups are cached in SQLite</li></ul>
+      <p>Scan a barcode to fill in a product from <a href="https://world.openfoodfacts.org">Open Food Facts</a>, a free keyless API. Photograph a receipt, or several photos of a long one, and an on-device vision model reads the lines. Phones that cannot run it fall back to plain on-device OCR.</p>
+      <ul><li>Multi-photo capture with a front/back camera switch</li><li>Reads invoice-style receipts and shows each line's quantity × price math so you can check it</li><li>The best model your phone can hold is downloaded once, then runs fully offline</li><li>Receipt abbreviations are learned: confirm once, matched forever</li><li>Works with Portuguese receipts and English item names</li><li>Lookups are cached in SQLite</li></ul>
     </div>
     <div class="phone" style="margin:auto"><div class="bar">Review receipt</div><div class="body">
       <div class="row"><span>IOG GREGO 4X<small>→ Greek yogurt</small></span><span class="pill">€2.49</span></div>
@@ -123,7 +123,7 @@
   <div class="feature">
     <div class="text">
       <h3>A ledger you can take with you</h3>
-      <p>A monthly donut chart splits spending by category. Export finance data as versioned JSON, where per-category splits always add up to the receipt total.</p>
+      <p>A monthly donut chart splits spending by category, and a needs vs treats summary separates essentials from luxuries such as snacks and alcohol. Export finance data as versioned JSON, where per-category splits always add up to the receipt total.</p>
       <ul><li>Full backup is a plain SQLite copy via the share sheet</li><li>Restore replaces all data</li></ul>
     </div>
     <div class="phone" style="margin:auto"><div class="bar">Ledger</div><div class="body"><div class="donut"></div></div></div>
@@ -145,7 +145,7 @@
 dart run build_runner build
 flutter run</code></pre>
   <p>Then open <strong>Ledger → Settings → Load sample data</strong> to explore with demo content. Run the business-logic and screen tests with <code>flutter test</code>.</p>
-  <p><strong>iOS note:</strong> receipt OCR needs ML Kit's <code>LatinOCRResources.bundle</code> added to the Runner target under <em>Copy Bundle Resources</em>. Android needs nothing extra.</p>
+  <p><strong>iOS note:</strong> the fallback receipt OCR needs ML Kit's <code>LatinOCRResources.bundle</code> added to the Runner target under <em>Copy Bundle Resources</em>. Android needs nothing extra.</p>
 </div></section>
 
 <section id="stack"><div class="wrap">
@@ -155,7 +155,7 @@ flutter run</code></pre>
     <tr><th>State and routing</th><td><code>flutter_riverpod</code> 3, <code>go_router</code> with a four-tab shell</td></tr>
     <tr><th>Database</th><td><code>drift</code> on SQLite</td></tr>
     <tr><th>Barcode</th><td><code>mobile_scanner</code> and Open Food Facts</td></tr>
-    <tr><th>Receipt OCR</th><td>Google ML Kit text recognition, on-device</td></tr>
+    <tr><th>Receipt OCR</th><td>On-device Gemma vision model via LiteRT-LM, with Google ML Kit text recognition as fallback</td></tr>
     <tr><th>Charts and matching</th><td><code>fl_chart</code>, <code>string_similarity</code></td></tr>
     <tr><th>Backup and export</th><td><code>share_plus</code>, <code>file_picker</code>, <code>sqlite3</code></td></tr>
   </table>
@@ -164,7 +164,7 @@ flutter run</code></pre>
 <section id="faq" class="alt"><div class="wrap">
   <h2>Questions</h2>
   <details><summary>Is Cornucopia free?</summary><p>Yes. It is open source under the Apache License 2.0.</p></details>
-  <details><summary>Does my data leave my phone?</summary><p>No. Data lives in an on-device SQLite database. Only the optional Open Food Facts barcode lookup uses the network, and exports and backups are shared only when you choose.</p></details>
+  <details><summary>Does my data leave my phone?</summary><p>No. Data lives in an on-device SQLite database. Only the optional Open Food Facts barcode lookup and the one-time receipt model download use the network, and exports and backups are shared only when you choose.</p></details>
   <details><summary>How do I move to a new phone?</summary><p>Create a backup from Settings (a full SQLite copy through the share sheet) and restore it on the new device.</p></details>
   <details><summary>Why does receipt scanning not work on iOS?</summary><p>ML Kit's model files must be added to the Runner target by hand. See the build notes above.</p></details>
   <details><summary>Which currency and units does it use?</summary><p>Prices are in euros. Quantities are stored in grams, millilitres and pieces, and compared as €/kg or €/L.</p></details>
