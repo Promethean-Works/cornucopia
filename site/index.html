@@ -33,27 +33,12 @@
   </div>
   <div class="badges">Open source · Apache-2.0 · Flutter · Android &amp; iOS · All data stays on your device</div>
 
-  <div class="phones" aria-label="Illustrations of the Pantry, Recipes and Ledger screens">
-    <div class="phone"><div class="bar">Pantry</div><div class="body">
-      <div class="row"><span>Rice<small>2 batches · 1.8 kg</small></span><span class="pill">€1.20/kg</span></div>
-      <div class="row"><span>Yogurt<small>Expires in 2 days</small></span><span class="pill warn">Use soon</span></div>
-      <div class="row"><span>Olive oil<small>750 ml</small></span><span class="pill">OK</span></div>
-      <div class="row"><span>Eggs<small>6 pcs</small></span><span class="pill gold">Low</span></div>
-      <div class="row"><span>Tomatoes<small>1.2 kg</small></span><span class="pill">OK</span></div>
-    </div><div class="tabs"><b>Pantry</b><span>Recipes</span><span>Shopping</span><span>Ledger</span></div></div>
-    <div class="phone lg"><div class="bar">Recipes</div><div class="body">
-      <div class="row"><span>Tomato risotto<small>Have 7 of 8 ingredients</small></span><span class="pill">88%</span></div>
-      <div class="row"><span>Shakshuka<small>Have 5 of 6 ingredients</small></span><span class="pill">83%</span></div>
-      <div class="row"><span>Pad thai<small>Missing noodles, tamarind</small></span><span class="pill gold">60%</span></div>
-      <div class="row"><span>Cooked this<small>Deducts oldest batches first</small></span><span class="pill">FIFO</span></div>
-    </div><div class="tabs"><span>Pantry</span><b>Recipes</b><span>Shopping</span><span>Ledger</span></div></div>
-    <div class="phone"><div class="bar">Ledger</div><div class="body">
-      <div class="donut"></div>
-      <div class="row"><span>Groceries<small>November</small></span><span class="pill">€412</span></div>
-      <div class="row"><span>Receipts<small>14 scanned</small></span><span class="pill">JSON</span></div>
-    </div><div class="tabs"><span>Pantry</span><span>Recipes</span><span>Shopping</span><b>Ledger</b></div></div>
+  <div class="phones" aria-label="Screenshots of the Pantry, Recipes and item detail screens">
+    <img class="shot" src="assets/app-pantry.png" alt="The Pantry tab listing items with prices and expiry badges" width="538" height="1170">
+    <img class="shot lg" src="assets/app-recipes.png" alt="The Smart Recipes tab ranking recipes by what is in stock" width="538" height="1170">
+    <img class="shot" src="assets/app-item.png" alt="An item's FIFO stock batches and supermarket price comparison" width="538" height="1170">
   </div>
-  <p class="mockcap">Illustrations of the app's screens, with sample data.</p>
+  <p class="mockcap">Screenshots of the app running with its built-in sample data.</p>
 </div></div>
 
 <section id="why"><div class="wrap">
@@ -77,10 +62,7 @@
       <p>Every purchase is a batch with its own quantity, price and expiry. Cooking and consuming draw from the oldest batch first, so nothing is forgotten at the back of the cupboard.</p>
       <ul><li>Quantities normalised to <code>g</code>, <code>ml</code> and <code>pcs</code></li><li>Item detail with batch history</li><li>Unit prices in €/kg and €/L</li></ul>
     </div>
-    <div class="phone" style="margin:auto"><div class="bar">Rice</div><div class="body">
-      <div class="row"><span>Batch 1<small>Bought 3 Nov · exp 3 Mar</small></span><span class="pill gold">400 g</span></div>
-      <div class="row"><span>Batch 2<small>Bought 21 Nov · exp 21 Aug</small></span><span class="pill">1.4 kg</span></div>
-    </div></div>
+    <img class="shot" src="assets/app-item.png" alt="Item detail with FIFO stock batches and a price comparison" width="538" height="1170" loading="lazy" style="margin:auto">
   </div>
 
   <div class="feature flip">
@@ -89,11 +71,7 @@
       <p>Recipes are ranked by how much of them you can already cook. Press <strong>Cooked This</strong> and the ingredients are deducted from the oldest batches.</p>
       <ul><li>Write your own recipes in the editor</li><li>See exactly what is missing</li><li>Add missing items to the shopping list</li></ul>
     </div>
-    <div class="phone" style="margin:auto"><div class="bar">Tomato risotto</div><div class="body">
-      <div class="row"><span>Arborio rice<small>Have 1.8 kg</small></span><span class="pill">✓</span></div>
-      <div class="row"><span>Parmesan<small>Missing</small></span><span class="pill warn">Add</span></div>
-      <div class="row"><span><b>Cooked This</b></span><span class="pill">FIFO</span></div>
-    </div></div>
+    <img class="shot" src="assets/app-recipe.png" alt="Recipe detail showing which ingredients are in stock or missing" width="538" height="1170" loading="lazy" style="margin:auto">
   </div>
 
   <div class="feature">
@@ -102,11 +80,7 @@
       <p>Scan a barcode to fill in a product from <a href="https://world.openfoodfacts.org">Open Food Facts</a>, a free keyless API. Photograph a receipt, or several photos of a long one, and an on-device vision model reads the lines. Phones that cannot run it fall back to plain on-device OCR.</p>
       <ul><li>Multi-photo capture with a front/back camera switch</li><li>Reads invoice-style receipts and shows each line's quantity × price math so you can check it</li><li>The best model your phone can hold is downloaded once, then runs fully offline</li><li>Receipt abbreviations are learned: confirm once, matched forever</li><li>Works with Portuguese receipts and English item names</li><li>Lookups are cached in SQLite</li></ul>
     </div>
-    <div class="phone" style="margin:auto"><div class="bar">Review receipt</div><div class="body">
-      <div class="row"><span>IOG GREGO 4X<small>→ Greek yogurt</small></span><span class="pill">€2.49</span></div>
-      <div class="row"><span>AZEITE VG 750<small>→ Olive oil</small></span><span class="pill">€6.99</span></div>
-      <div class="row"><span>OVOS L 12<small>Unmatched</small></span><span class="pill warn">Pick</span></div>
-    </div></div>
+    <img class="shot" src="assets/app-receipt.png" alt="Receipt review with quantity, unit price and total per line" width="538" height="1170" loading="lazy" style="margin:auto">
   </div>
 
   <div class="feature flip">

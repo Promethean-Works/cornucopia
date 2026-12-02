@@ -78,3 +78,7 @@ pre .copy{top:10px;transform:none}
 .mockcap{color:var(--muted);font-size:.9rem;text-align:center;margin-top:10px}
 .palette{display:flex;gap:8px;margin-top:14px}
 .palette i{width:34px;height:34px;border-radius:10px;border:1px solid var(--line)}
+/* real screenshots */
+.shot{display:block;width:250px;height:auto;border:8px solid #11201a;border-radius:36px;box-shadow:var(--shadow);background:#faf9f6}
+.shot.lg{width:270px;transform:translateY(-14px)}
+.feature .shot{width:min(250px,100%)}
