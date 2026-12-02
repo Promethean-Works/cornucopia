@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cornucopia documentation</title>
+<meta name="description" content="User guide, architecture, data model, receipt scanning, file formats and development notes for Cornucopia, the offline-first smart pantry.">
+<meta name="theme-color" content="#1b4332">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="nav"><div class="wrap">
+  <a class="brand" href="index.html"><img src="assets/icon.png" alt="" width="28" height="28">Cornucopia</a>
+  <a class="l" href="index.html#features">Features</a>
+  <a class="l" href="index.html#build">Build</a>
+  <a class="l" href="docs.html">Docs</a>
+  <a class="btn sm" href="index.html#build">Get started</a>
+</div></header>
+
+<main><div class="wrap docs">
+<nav class="toc" aria-label="Documentation sections">
+  <a href="#overview">Overview</a>
+  <a href="#guide">User guide</a>
+  <a href="#architecture">Architecture</a>
+  <a href="#data-model">Data model</a>
+  <a href="#receipts">Receipt scanning</a>
+  <a href="#formats">Data formats</a>
+  <a href="#development">Development</a>
+</nav>
+
+<article class="doc">
+<section id="overview">
+  <h1>Documentation</h1>
+  <p class="sub">How to use Cornucopia, how it is built, and how its data is stored and shared. The same pages live in the repository under <code>docs/</code>.</p>
+  <ul>
+    <li><strong>Offline-first.</strong> Only the optional Open Food Facts barcode lookup uses the network (plus the model download, if you enable the optional vision model).</li>
+    <li><strong>No accounts, keys or subscriptions.</strong> Data lives in an SQLite database on the device.</li>
+    <li><strong>Private.</strong> Receipt photos are deleted after a scan; exports and backups leave the phone only when you share them.</li>
+    <li><strong>Base units everywhere.</strong> Quantities are stored in <code>g</code>, <code>ml</code> or <code>pcs</code> and compared per kg or per litre.</li>
+  </ul>
+</section>
+
+<section id="guide">
+  <h2>User guide</h2>
+  <p>Four tabs sit along the bottom (<strong>Pantry</strong>, <strong>Recipes</strong>, <strong>Shop</strong>, <strong>Ledger</strong>), plus a scanner and settings. To explore with demo content open <strong>Ledger → Settings → Load sample data</strong>.</p>
+
+  <h3>Pantry</h3>
+  <ul>
+    <li>Add items by hand or by scanning a barcode. Each has a name, pantry section, finance category, base unit and optional stock rules.</li>
+    <li>Open an item to see its stock batches, price history and a price comparison across supermarkets.</li>
+    <li><strong>Batches are FIFO.</strong> Every purchase creates a batch with its own quantity, price and expiry; consuming stock or cooking draws from the batch that expires first.</li>
+    <li>Set a minimum stock and turn on <em>auto-restock</em>: when stock falls below it, the item joins the shopping list.</li>
+  </ul>
+
+  <h3>Recipes</h3>
+  <ul>
+    <li>Ranked by match: the share of a recipe's ingredients you have in sufficient quantity. Ties go to recipes using an ingredient that expires within three days, then to the shortest prep time. Each shows an estimated cost per serving.</li>
+    <li><strong>Cooked This</strong> deducts every ingredient via FIFO; partly available ingredients are consumed as far as stock allows.</li>
+    <li><strong>Add missing to list</strong> queues each shortfall. The <strong>+</strong> button opens the recipe editor.</li>
+  </ul>
+
+  <h3>Shop</h3>
+  <ul>
+    <li>The list gathers manual entries, low-stock restocks and recipe shortfalls.</li>
+    <li><strong>Compare stores</strong> totals the basket per supermarket. Stores that priced every line rank first; missing prices are estimated from other stores and flagged with an asterisk.</li>
+    <li>Tick items as you shop; <strong>Archive ticked items</strong> moves them off the list. Removing a row offers <strong>Undo</strong>.</li>
+    <li><strong>Checkout</strong> confirms quantity, price and expiry per line and records the purchase atomically: ledger entry, new FIFO batches, price observations, and removal of the bought lines.</li>
+    <li>Built-in stores: Continente, Pingo Doce, Lidl, Mercadona, Auchan. Prices are in euros.</li>
+  </ul>
+
+  <h3>Scanner</h3>
+  <p>Open it with the scan button on the Pantry tab. <strong>Barcode</strong> mode looks the product up on Open Food Facts (cached in SQLite) and lets you log a price, view the item, add it to the pantry, or add an unknown barcode manually. <strong>Receipt</strong> mode takes camera or gallery photos, reads them, and opens a review screen where you correct lines before anything is saved. Abbreviations are learned, so confirm once and it is matched forever. See <a href="#receipts">Receipt scanning</a>.</p>
+
+  <h3>Ledger and settings</h3>
+  <p>The Ledger shows a monthly donut by finance category, a needs-vs-treats summary (snacks, alcohol and other count as treats) and recent receipt logs.</p>
+  <table>
+    <tr><th>Export JSON for Finance App</th><td>Shares pending purchases as a versioned ledger file, then marks them exported</td></tr>
+    <tr><th>Export / Import price pack</th><td>Shares or merges normalised supermarket prices; imports are idempotent</td></tr>
+    <tr><th>Export database backup</th><td>Shares a full SQLite copy of your data</td></tr>
+    <tr><th>Restore from backup</th><td><strong>Replaces all current data</strong> with a backup file</td></tr>
+    <tr><th>Load sample data</th><td>Adds demo items, prices and recipes without touching existing items</td></tr>
+  </table>
+  <p><strong>New phone?</strong> Export a database backup on the old one, install Cornucopia on the new one and restore it.</p>
+</section>
+
+<section id="architecture">
+  <h2>Architecture</h2>
+  <p>One Flutter app (Material 3) with no backend. State lives in an on-device SQLite database accessed through Drift.</p>
+<pre><code>lib/
+  main.dart            app entry, ProviderScope, router
+  core/
+    database/          Drift tables, generated code, migrations
+    theme/ widgets/ utils/
+    providers.dart     Riverpod providers wiring repositories and services
+    router.dart        go_router configuration
+  features/
+    pantry/ recipes/ shopping/ scanner/ ledger/ settings/ splash/</code></pre>
+  <p>Each feature has <code>data/</code> (repositories and services that own database access and business rules), <code>domain/</code> (plain models) and <code>presentation/</code> (screens that read from providers and never touch the database directly).</p>
+  <h3>State and routing</h3>
+  <p><code>flutter_riverpod</code> 3 creates one database, then a repository or service per feature. <code>go_router</code> with a <code>StatefulShellRoute</code> hosts the four tabs, each with its own stack.</p>
+  <table>
+    <tr><th><code>/splash</code></th><td>Splash, then redirects to <code>/pantry</code></td></tr>
+    <tr><th><code>/pantry</code>, <code>/pantry/item/:id</code></th><td>Pantry list, item detail</td></tr>
+    <tr><th><code>/recipes</code>, <code>/recipes/new</code>, <code>/recipes/:id</code></th><td>Recipe list, editor, detail</td></tr>
+    <tr><th><code>/shop</code>, <code>/ledger</code></th><td>Shopping list, ledger</td></tr>
+    <tr><th><code>/scan</code>, <code>/scan/review</code></th><td>Scanner, receipt review</td></tr>
+    <tr><th><code>/settings</code></th><td>Settings</td></tr>
+  </table>
+  <h3>Testable logic</h3>
+  <p>Rules are free of Flutter so they can be unit tested: <code>ReceiptParser</code>, <code>QuantityParser</code>, <code>ReceiptCheck</code>, <code>ModelPlanner</code>, and the repositories (FIFO, recipe matching, basket comparison, finance splits).</p>
+  <h3>External services</h3>
+  <table>
+    <tr><th>Open Food Facts</th><td>Barcode lookup, cached in <code>product_cache</code>. Optional network.</td></tr>
+    <tr><th>Google ML Kit</th><td>On-device text recognition and barcode scanning. No network.</td></tr>
+    <tr><th>LiteRT-LM (Gemma)</th><td>Optional on-device vision receipt reader. One-time model download.</td></tr>
+  </table>
+</section>
+
+<section id="data-model">
+  <h2>Data model</h2>
+  <p>Defined in <code>lib/core/database/tables.dart</code>. Quantities use three base units: <code>g</code>, <code>ml</code>, <code>pcs</code>; a 1 kg pack is stored as 1000 g.</p>
+  <h3>Finance categories</h3>
+  <p><strong>Needs:</strong> <code>groceries_food</code>, <code>groceries_beverages</code>, <code>household_cleaning</code>, <code>personal_care</code>, <code>pet_supplies</code>, <code>health_pharmacy</code>. <strong>Treats:</strong> <code>snacks_treats</code>, <code>alcohol</code>, <code>other</code>.</p>
+  <h3>Tables</h3>
+  <table>
+    <tr><th><code>supermarkets</code></th><td>Seeded stores: slug, name, colour</td></tr>
+    <tr><th><code>items</code></th><td>Name (unique), barcode, section, finance category, base unit, minimum stock, auto-restock, restock quantity</td></tr>
+    <tr><th><code>purchase_logs</code></th><td>One row per purchase: store, total, currency (default EUR), date, exported flag</td></tr>
+    <tr><th><code>stock_batches</code></th><td>FIFO stock: initial and remaining quantity, price paid, expiry</td></tr>
+    <tr><th><code>price_observations</code></th><td>Prices seen per store: pack quantity, unit price, promo flag, date</td></tr>
+    <tr><th><code>recipes</code>, <code>recipe_ingredients</code></th><td>Your recipes and their required quantities</td></tr>
+    <tr><th><code>shopping_list_items</code></th><td>Active and archived rows; source is <code>manual</code>, <code>low_stock_auto</code> or <code>recipe_missing</code></td></tr>
+    <tr><th><code>product_cache</code></th><td>Open Food Facts responses by barcode</td></tr>
+    <tr><th><code>receipt_aliases</code></th><td>Learned receipt text → item</td></tr>
+  </table>
+  <h3>Rules</h3>
+  <ul>
+    <li><strong>FIFO.</strong> Consuming walks batches by expiry date, oldest first, and returns what was actually consumed. An item left below its minimum with auto-restock on gets a shopping entry.</li>
+    <li><strong>Basket comparison.</strong> Each line is priced from the store's latest observation; stores that priced every line rank first; gaps are estimated from other stores and flagged.</li>
+    <li><strong>Finance splits.</strong> A total is split across categories by the categories of its batches, scaled to sum exactly to the receipt total, rounded to cents with the residue given to the largest split.</li>
+    <li><strong>Aliases.</strong> Confirming a receipt line stores its normalised text so later receipts match that item first.</li>
+  </ul>
+  <p>The schema is at version 3 (added <code>archived_at</code> to the shopping list).</p>
+</section>
+
+<section id="receipts">
+  <h2>Receipt scanning</h2>
+  <p>Four stages: <strong>capture → read → check → review</strong>. Nothing is saved until you confirm the review.</p>
+  <h3>Capture</h3>
+  <p>Take photos with the camera (front/back switch) or choose from the gallery. A long receipt reads best as several overlapping photos; rows repeated across photos are dropped (same product, same price, allowing one character of OCR noise). Duplicates within one photo are kept.</p>
+  <h3>Read</h3>
+  <p><strong>Basic reader (default).</strong> Google ML Kit recognises text on the device after each photo is straightened, scaled and contrast-boosted. A pure-Dart parser ignores summary rows, reads article-code invoices, extracts quantities and pack sizes, finds the printed total, matches descriptions to your items by fuzzy similarity and learned aliases, and recognises the built-in stores. On iOS the ML Kit model files are bundled in the repository.</p>
+  <p><strong>Optional on-device vision model.</strong> A Gemma model running through LiteRT-LM reads sections of each photo and returns structured JSON, on the CPU because the GPU path can miscopy digits. The planner picks the best model the phone can hold.</p>
+  <table>
+    <tr><th>Gemma 4 E4B</th><td>about 6.8 GB RAM</td></tr>
+    <tr><th>Gemma 4 E2B</th><td>about 4.3 GB RAM</td></tr>
+  </table>
+  <p>Smaller vision models are excluded because they invent prices. The runtime needs Android 11 (API 30) on a 64-bit ARM CPU, or iOS.</p>
+  <p class="note"><strong>Status:</strong> the model reader, installer and planner are implemented and tested, but the app does not enable them by default and has no screen to download a model yet. It is an explicit opt-in because reading takes minutes per receipt.</p>
+  <h3>Check</h3>
+  <table>
+    <tr><th>verified</th><td>Lines add up to the printed total within the larger of 1.5% or €0.50</td></tr>
+    <tr><th>unverified</th><td>No total was read; review the lines carefully</td></tr>
+    <tr><th>mismatch</th><td>Lines contradict the total, or none were found. A vision-model mismatch falls back to the basic reader with a notice.</td></tr>
+  </table>
+  <h3>Review and privacy</h3>
+  <p>The review screen shows each line's quantity × unit price = total. Confirming records the purchase, creates FIFO batches and price observations, and saves aliases. Photos the app or picker copied to temporary storage are deleted after the scan; originals in your gallery are never touched.</p>
+</section>
+
+<section id="formats">
+  <h2>Data formats</h2>
+  <p>Exports are plain files shared through the system share sheet. Nothing is uploaded.</p>
+  <h3>Finance export (v1)</h3>
+<pre><code>{
+  "schema_version": "1.0",
+  "source_app": "cornucopia",
+  "exported_at": "2026-12-02T09:30:00.000Z",
+  "transactions": [{
+    "external_id": "cornucopia_42",
+    "merchant_name": "Lidl",
+    "occurred_at": "2026-12-01T17:45:00.000Z",
+    "currency": "EUR",
+    "total_amount": 38.1,
+    "category_splits": [
+      { "finance_category": "groceries_food", "amount": 30.6 },
+      { "finance_category": "snacks_treats", "amount": 7.5 }
+    ]
+  }]
+}</code></pre>
+  <p><code>external_id</code> is stable so consumers can de-duplicate; timestamps are UTC; splits always sum to <code>total_amount</code>.</p>
+  <h3>Price pack</h3>
+<pre><code>{
+  "schema_version": "1.0",
+  "type": "cornucopia_price_pack",
+  "exported_at": "2026-12-02T09:30:00.000Z",
+  "observations": [{
+    "barcode": "5601234567890",
+    "item_name": "Olive Oil",
+    "supermarket": "lidl",
+    "pack_qty": 750,
+    "base_unit": "ml",
+    "price_paid": 5.49,
+    "unit_price": 0.00732,
+    "is_promo": false,
+    "observed_at": "2026-11-28T10:00:00.000Z"
+  }]
+}</code></pre>
+  <p><code>supermarket</code> is a slug: <code>continente</code>, <code>pingo_doce</code>, <code>lidl</code>, <code>mercadona</code> or <code>auchan</code>. Items are matched by barcode, then name, and an unknown named item is created. Rows missing the store, a positive pack quantity, a price or a valid date are skipped. Imports are idempotent: the same item, store, date and price is never added twice. A file whose <code>type</code> is not <code>cornucopia_price_pack</code> is rejected.</p>
+  <h3>Database backup</h3>
+  <p>A <code>cornucopia_backup_&lt;date&gt;.sqlite</code> file written with <code>VACUUM INTO</code> (a consistent copy without WAL files). Restore validates the file and replaces all current data. It is an ordinary SQLite file you can open with any SQLite tool.</p>
+</section>
+
+<section id="development">
+  <h2>Development</h2>
+  <p>Requires Flutter (stable) with Dart <code>^3.14.0</code>, as set in <code>pubspec.yaml</code>.</p>
+<pre><code>flutter pub get
+dart run build_runner build
+flutter run</code></pre>
+  <p>Re-run <code>build_runner</code> after editing <code>tables.dart</code> and commit the regenerated <code>app_database.g.dart</code>.</p>
+  <h3>Test</h3>
+<pre><code>flutter analyze --no-fatal-infos
+flutter test</code></pre>
+  <table>
+    <tr><th><code>test/logic_test.dart</code></th><td>FIFO, recipe matcher, cart comparison, finance contract, price packs, receipt parser</td></tr>
+    <tr><th><code>test/local_model_test.dart</code></th><td>Model planner, on-device reader and safeguards, photo cleanup</td></tr>
+    <tr><th><code>test/screens_test.dart</code></th><td>Widget tests for the main screens</td></tr>
+    <tr><th><code>test/golden/</code></th><td>Logo golden, using alchemist CI goldens with a small cross-OS drift allowance</td></tr>
+  </table>
+  <p><code>integration_test/</code> holds on-device OCR probes for tuning the reader; they need a device and are not part of CI.</p>
+  <h3>Continuous integration</h3>
+  <p><code>ci.yml</code> runs on every pull request and on pushes to <code>main</code>: <code>pub get</code>, <code>analyze --no-fatal-infos</code> and <code>test</code>. Only warnings and errors fail the build, and actions are pinned to commit SHAs. <code>pages.yml</code> publishes this site when <code>site/**</code> changes on <code>main</code>.</p>
+  <h3>iOS ML Kit resources</h3>
+  <p>Swift Package Manager cannot bundle ML Kit's model files, so the repository includes <code>ios/Runner/LatinOCRResources.bundle</code> from the <a href="https://github.com/d-date/google-mlkit-swiftpm/releases/tag/9.0.3">google-mlkit-swiftpm 9.0.3 release</a>, copied in the Runner target's Resources phase with the <code>-ObjC -all_load</code> linker flags. If you upgrade the plugin, replace the bundle with the matching release. Android needs nothing extra.</p>
+  <h3>Conventions</h3>
+  <ul>
+    <li>Business rules live in <code>data/</code> classes, never in widgets.</li>
+    <li>Quantities are base units in the database; convert only at the UI edge.</li>
+    <li>Keep parsers pure Dart so they stay unit-testable.</li>
+  </ul>
+</section>
+</article>
+</div></main>
+
+<footer><div class="wrap">
+  <span>Cornucopia, by <a href="https://promethean-works.github.io/website/">Promethean Works</a>. Apache License 2.0.</span>
+  <span><a href="index.html">Home</a> · <a href="#guide">User guide</a> · <a href="#development">Development</a></span>
+</div></footer>
+<script src="copy.js" defer></script>
+</body>
+</html>
