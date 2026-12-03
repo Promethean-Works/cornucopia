@@ -6,6 +6,17 @@ barcode + receipt scanner, supermarket price comparison and auto-restocking shop
 **No cloud, no accounts, no API keys, no subscriptions.** All data lives in an on-device SQLite database.
 Licensed under the [Apache License 2.0](LICENSE).
 
+## Documentation
+
+Full docs are in [`docs/`](docs/README.md) and on the [project website](https://promethean-works.github.io/cornucopia/docs.html):
+
+* [User guide](docs/user-guide.md)
+* [Architecture](docs/architecture.md)
+* [Data model](docs/data-model.md)
+* [Receipt scanning](docs/receipt-scanning.md)
+* [Data formats](docs/data-formats.md) (finance export, price packs, backups)
+* [Development](docs/development.md)
+
 ## Stack
 
 | Concern | Package |
@@ -14,7 +25,7 @@ Licensed under the [Apache License 2.0](LICENSE).
 | State / routing | `flutter_riverpod` 3, `go_router` (4-tab `StatefulShellRoute`) |
 | Database | `drift` + `drift_flutter` (SQLite) |
 | Barcode | `mobile_scanner` + keyless [Open Food Facts](https://world.openfoodfacts.org) API (cached in SQLite) |
-| Receipt OCR | `google_mlkit_text_recognition` (on-device) + `image_picker` |
+| Receipt OCR | `google_mlkit_text_recognition` (on-device) + `image_picker`; optional Gemma vision model via `flutter_edge_ai_litertlm` (off by default, see [Receipt scanning](docs/receipt-scanning.md)) |
 | Charts | `fl_chart` |
 | Fuzzy matching | `string_similarity` |
 | Export / backup | `share_plus`, `file_picker`, `sqlite3` (backup validation) |
@@ -28,7 +39,7 @@ lib/
     pantry/    items, FIFO batches, item detail, price comparison
     recipes/   matcher, detail ("Cooked This"), editor
     shopping/  list, store comparison, checkout
-    scanner/   dual scanner, Open Food Facts, receipt parser + OCR, review
+    scanner/   dual scanner, Open Food Facts, receipt parser + OCR, optional vision model, review
     ledger/    monthly donut (fl_chart), receipts, finance JSON export
     settings/  backups, price packs, sample data
 ```
@@ -46,13 +57,14 @@ flutter run
 Open **Ledger → Settings → Load sample data** to explore with demo content.
 
 ```sh
-flutter test      # business logic (FIFO, matcher, cart, finance contract, OCR parser) + screen tests
+flutter analyze   # CI runs this with --no-fatal-infos
+flutter test      # business logic (FIFO, matcher, cart, finance contract, OCR parser), screen and golden tests
 ```
 
 ## Dart & Flutter MCP server
 
 `.mcp.json` registers the official `dart mcp-server` for Claude Code (analysis, tests, pub, hot reload,
-widget tree). Requires Dart 3.9+.
+widget tree). Requires a Dart SDK matching `pubspec.yaml` (`^3.14.0`).
 
 ## iOS note: ML Kit resources
 
@@ -68,6 +80,8 @@ plugin, replace the bundle with the matching release.
 * **Finance export** – `v1` JSON (`source_app: "cornucopia"`) with per-category splits that always sum to the receipt total.
 * **Price packs** – shareable JSON of normalised unit prices; imports are idempotent.
 * **Backup** – full SQLite copy via the share sheet; restore replaces all data.
+
+Formats are specified in [docs/data-formats.md](docs/data-formats.md).
 
 ## Design notes
 
