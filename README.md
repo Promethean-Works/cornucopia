@@ -1,5 +1,11 @@
 # Cornucopia
 
+[![CI](https://github.com/Promethean-Works/cornucopia/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Promethean-Works/cornucopia/actions/workflows/ci.yml) [![Pages](https://github.com/Promethean-Works/cornucopia/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/Promethean-Works/cornucopia/actions/workflows/pages.yml) [![License: Apache-2.0](https://img.shields.io/github/license/Promethean-Works/cornucopia)](LICENSE) [![GitHub stars](https://img.shields.io/github/stars/Promethean-Works/cornucopia?style=social)](https://github.com/Promethean-Works/cornucopia/stargazers)
+
+⭐ **Like it? [Star Cornucopia on GitHub](https://github.com/Promethean-Works/cornucopia).** It helps other people find the project.
+
+
+
 Offline-first smart pantry for Flutter (Android & iOS): inventory with FIFO batches, recipe matcher,
 barcode + receipt scanner, supermarket price comparison and auto-restocking shopping list.
 
