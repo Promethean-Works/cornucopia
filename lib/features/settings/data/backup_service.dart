@@ -47,8 +47,29 @@ class BackupService {
     final picked = await FilePicker.pickFile();
     final path = picked?.path;
     if (path == null) return null;
-    final db = sqlite.sqlite3.open(path, mode: sqlite.OpenMode.readOnly);
+    validateBackupFile(path, appSchemaVersion: _db.schemaVersion);
+    return path;
+  }
+
+  /// Throws [FormatException] unless [path] is a Cornucopia backup this app can
+  /// open. Older backups are fine (they are migrated when opened); a backup
+  /// from a newer app version is refused, because there is no downgrade path
+  /// and opening it would leave a schema the app does not understand.
+  static void validateBackupFile(String path, {required int appSchemaVersion}) {
+    final sqlite.Database db;
     try {
+      db = sqlite.sqlite3.open(path, mode: sqlite.OpenMode.readOnly);
+    } on sqlite.SqliteException {
+      throw const FormatException('This file is not a valid SQLite database.');
+    }
+    try {
+      // Checked first: a newer schema may have renamed the tables below.
+      if (db.userVersion > appSchemaVersion) {
+        throw const FormatException(
+          'This backup was made by a newer version of Cornucopia. '
+          'Update the app, then restore it.',
+        );
+      }
       final tables = db
           .select("SELECT name FROM sqlite_master WHERE type='table'")
           .map((r) => r['name'] as String)
@@ -59,7 +80,9 @@ class BackupService {
         'purchase_logs',
         'supermarkets',
       };
-      if (!tables.containsAll(required)) {
+      // Drift stamps user_version on every database it creates; without it the
+      // app would treat the file as a fresh install and fail to open it.
+      if (!tables.containsAll(required) || db.userVersion == 0) {
         throw const FormatException('This file is not a Cornucopia backup.');
       }
     } on sqlite.SqliteException {
@@ -67,13 +90,16 @@ class BackupService {
     } finally {
       db.close();
     }
-    return path;
   }
 
-  /// Replaces the on-device database file with [backupPath]. The caller must
-  /// close the open [AppDatabase] first and reopen it afterwards.
-  static Future<void> replaceDatabaseFile(String backupPath) async {
-    final target = await AppDatabase.defaultPath();
+  /// Replaces the on-device database file (or [target], in tests) with
+  /// [backupPath]. The caller must close the open [AppDatabase] first and
+  /// reopen it afterwards.
+  static Future<void> replaceDatabaseFile(
+    String backupPath, {
+    String? target,
+  }) async {
+    target ??= await AppDatabase.defaultPath();
     for (final suffix in ['-wal', '-shm']) {
       final side = File('$target$suffix');
       if (await side.exists()) await side.delete();

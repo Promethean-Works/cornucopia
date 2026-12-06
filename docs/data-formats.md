@@ -71,5 +71,7 @@ A shareable list of normalised prices. Export from Settings → **Export price p
 
 Settings → **Export database backup** writes `cornucopia_backup_<yyyyMMdd_HHmm>.sqlite` using `VACUUM INTO`,
 which produces a consistent copy without write-ahead-log files. **Restore from backup** validates the chosen
-file, then **replaces all current data**. Backups are ordinary SQLite files, so you can open them with any
-SQLite tool.
+file, then **replaces all current data**. A valid backup is an SQLite file with Cornucopia's tables and a
+schema version. Backups from older app versions are upgraded when opened; a backup from a newer version is
+refused (there is no downgrade path), with a message asking the user to update the app first. Backups are
+ordinary SQLite files, so you can open them with any SQLite tool.

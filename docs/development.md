@@ -30,6 +30,8 @@ flutter test
 | `test/logic_test.dart` | FIFO, recipe matcher, cart comparison, finance contract, price packs, receipt parser |
 | `test/local_model_test.dart` | model planner, on-device receipt reader and its safeguards, photo cleanup |
 | `test/screens_test.dart` | widget tests for the main screens |
+| `test/migration_test.dart` | schema upgrades from every snapshot in `drift_schemas/` (see [Data model](data-model.md#migrations)) |
+| `test/backup_test.dart` | backup validation (including newer-version backups) and restore |
 | `test/golden/` | logo golden image |
 
 Golden images live in `test/golden/goldens/ci/` and are compared with
