@@ -85,8 +85,9 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
               data: (all) {
                 final visible = all.where((m) {
                   if (_query.isNotEmpty &&
-                      !m.recipe.title.toLowerCase().contains(_query))
+                      !m.recipe.title.toLowerCase().contains(_query)) {
                     return false;
+                  }
                   return switch (_filter) {
                     RecipeFilter.all => true,
                     RecipeFilter.cookable => m.matchPercentage == 100,

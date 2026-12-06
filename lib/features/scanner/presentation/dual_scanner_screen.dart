@@ -297,7 +297,7 @@ class _DualScannerScreenState extends ConsumerState<DualScannerScreen>
       await PhotoCleanup.deleteTemporary(_capturedImages);
       _capturedImages.clear();
       _isCapturingReceipt = false;
-      await context.push('/scan/review', extra: combined);
+      if (mounted) await context.push('/scan/review', extra: combined);
     } catch (e) {
       if (mounted) showSnack(context, 'Could not read the receipt: $e');
     } finally {

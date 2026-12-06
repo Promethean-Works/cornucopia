@@ -85,8 +85,9 @@ class _ItemFormSheetState extends ConsumerState<ItemFormSheet> {
     final repo = ref.read(pantryRepositoryProvider);
     try {
       if (await repo.findByName(_name.text) != null) {
-        if (mounted)
+        if (mounted) {
           showSnack(context, 'An item with this name already exists.');
+        }
         return;
       }
       final id = await repo.addItem(
