@@ -33,6 +33,12 @@ jobs:
 
       - run: flutter test
 
+      # The runner is on UTC, where daylight-saving bugs cannot show up.
+      - name: Date tests in a DST time zone
+        env:
+          TZ: Europe/Lisbon
+        run: flutter test test/format_test.dart
+
   # Single stable check name for the branch ruleset to require.
   ci-ok:
     if: always()
