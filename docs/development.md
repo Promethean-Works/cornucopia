@@ -30,6 +30,8 @@ flutter test
 | `test/logic_test.dart` | FIFO, recipe matcher, cart comparison, finance contract, price packs, receipt parser |
 | `test/local_model_test.dart` | model planner, on-device receipt reader and its safeguards, photo cleanup |
 | `test/screens_test.dart` | widget tests for the main screens |
+| `test/format_test.dart` | quantity, price and date helpers, including daylight-saving changes |
+| `test/open_food_facts_service_test.dart` | barcode lookup parsing, categories, cache and network errors |
 | `test/migration_test.dart` | schema upgrades from every snapshot in `drift_schemas/` (see [Data model](data-model.md#migrations)) |
 | `test/backup_test.dart` | backup validation (including newer-version backups) and restore |
 | `test/golden/` | logo golden image |
@@ -45,7 +47,9 @@ device and are not part of CI.
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on every pull request and on pushes to `main`: `flutter pub get`,
-`flutter analyze --no-fatal-infos` and `flutter test`. Only warnings and errors fail the build. Actions are
+`flutter analyze --no-fatal-infos` and `flutter test`, then `test/format_test.dart` again with
+`TZ=Europe/Lisbon`, because the runner's UTC clock hides daylight-saving bugs in date maths. Only warnings and
+errors fail the build. Actions are
 pinned to commit SHAs.
 
 ## iOS ML Kit resources

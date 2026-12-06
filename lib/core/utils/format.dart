@@ -42,9 +42,13 @@ String formatDate(DateTime d) => _dateFmt.format(d);
 /// Whole calendar days from today until [d] (negative when in the past).
 int daysUntil(DateTime d, [DateTime? now]) {
   final n = now ?? DateTime.now();
-  return DateTime(d.year, d.month, d.day)
-      .difference(DateTime(n.year, n.month, n.day))
-      .inDays;
+  // Compared as UTC dates: local midnights are 23 or 25 hours apart across a
+  // daylight-saving change, which made .inDays lose a day in spring.
+  return DateTime.utc(
+    d.year,
+    d.month,
+    d.day,
+  ).difference(DateTime.utc(n.year, n.month, n.day)).inDays;
 }
 
 /// Parses user-typed decimals, accepting both `,` and `.`.
