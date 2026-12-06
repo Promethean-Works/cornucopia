@@ -24,6 +24,11 @@ the ledger's needs-vs-treats summary.
 | `alcohol` | Alcohol | treat |
 | `other` | Other | treat |
 
+A product found by barcode gets a suggested category and pantry section from its Open Food Facts
+`categories_tags`, which list every ancestor category. Anything with a non-alcoholic tag (sodas, juices and
+alcohol-free beers all carry `en:non-alcoholic-beverages`) is never classed as `alcohol`, even if it also has
+an alcoholic tag; you can change the category when adding the item.
+
 ## Tables
 
 | Table | Purpose | Key columns |

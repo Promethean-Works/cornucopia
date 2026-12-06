@@ -176,10 +176,15 @@ class OpenFoodFactsService {
   }
 
   static FinanceCategory _categoryFrom(String tags) {
-    if (tags.contains('alcoholic-beverages') ||
-        tags.contains('beers') ||
-        tags.contains('wines') ||
-        tags.contains('spirits')) {
+    // OFF lists every ancestor category, so sodas, juices and waters all carry
+    // `en:non-alcoholic-beverages` (which contains "alcoholic-beverages"), and
+    // alcohol-free beers carry `en:non-alcoholic-beers` and often `en:beers`.
+    final nonAlcoholic = tags.contains('non-alcoholic');
+    if (!nonAlcoholic &&
+        (tags.contains('alcoholic-beverages') ||
+            tags.contains('beers') ||
+            tags.contains('wines') ||
+            tags.contains('spirits'))) {
       return FinanceCategory.alcohol;
     }
     if (tags.contains('snacks') ||
