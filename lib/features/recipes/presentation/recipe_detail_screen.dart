@@ -149,8 +149,9 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
     );
     if (ok != true) return;
     await ref.read(recipeRepositoryProvider).cook(match.recipe.id);
-    if (mounted)
+    if (mounted) {
       showSnack(context, 'Stock updated. Enjoy your ${match.recipe.title}!');
+    }
   }
 
   Future<void> _delete(RecipeMatch match) async {

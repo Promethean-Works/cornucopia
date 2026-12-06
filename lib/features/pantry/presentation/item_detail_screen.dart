@@ -101,11 +101,12 @@ class ItemDetailScreen extends ConsumerWidget {
       await ref.read(pantryRepositoryProvider).deleteItem(item.id);
       if (context.mounted) context.pop();
     } catch (_) {
-      if (context.mounted)
+      if (context.mounted) {
         showSnack(
           context,
           'This item is used by a recipe. Remove it from the recipe first.',
         );
+      }
     }
   }
 }
@@ -221,8 +222,9 @@ class _BatchesCard extends ConsumerWidget {
     final taken = await ref
         .read(pantryRepositoryProvider)
         .consumeItemFifo(item.id, qty);
-    if (context.mounted)
+    if (context.mounted) {
       showSnack(context, 'Used ${formatQty(taken, item.baseUnit)}.');
+    }
   }
 
   Future<void> _addStock(BuildContext context, WidgetRef ref) async {

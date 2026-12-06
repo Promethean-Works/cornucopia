@@ -170,10 +170,12 @@ class BackupService {
         final name = (raw['item_name'] as String?)?.trim();
 
         Item? item;
-        if (barcode != null && barcode.isNotEmpty)
+        if (barcode != null && barcode.isNotEmpty) {
           item = await _pantry.findByBarcode(barcode);
-        if (item == null && name != null && name.isNotEmpty)
+        }
+        if (item == null && name != null && name.isNotEmpty) {
           item = await _pantry.findByName(name);
+        }
         if (item == null) {
           if (name == null || name.isEmpty) {
             skipped++;
