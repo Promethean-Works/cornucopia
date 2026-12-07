@@ -1,13 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:http/http.dart' as http;
-
+import 'package:shared_preferences/shared_preferences.dart';
 import '../features/ledger/data/finance_export_service.dart';
 import '../features/ledger/data/ledger_repository.dart';
 import '../features/pantry/data/pantry_repository.dart';
 import '../features/pantry/domain/pantry_models.dart';
 import '../features/recipes/data/recipe_repository.dart';
 import '../features/recipes/domain/recipe_models.dart';
-import '../features/scanner/data/open_food_facts_service.dart';
+import '../features/scanner/data/multi_open_food_facts_service.dart';
+import '../features/scanner/data/open_food_facts_config.dart';
 import '../features/scanner/data/receipt_ocr_service.dart';
 import '../features/settings/data/backup_service.dart';
 import '../features/settings/data/sample_data_service.dart';
@@ -66,10 +68,24 @@ final backupServiceProvider = Provider((ref) => BackupService(
 final sampleDataServiceProvider =
     Provider((ref) => SampleDataService(ref.watch(databaseProvider)));
 
+final openFoodFactsConfigProvider = FutureProvider<OpenFoodFactsConfig>((ref) async {
+  final prefs = await SharedPreferences.getInstance();
+  final jsonStr = prefs.getString('openFoodFactsConfig');
+  if (jsonStr != null) {
+    return OpenFoodFactsConfig.fromJson(jsonStr);
+  }
+  return OpenFoodFactsConfig.defaultConfig;
+});
+
 final openFoodFactsServiceProvider = Provider((ref) {
+  final config = ref.watch(openFoodFactsConfigProvider);
   final client = http.Client();
   ref.onDispose(client.close);
-  return OpenFoodFactsService(ref.watch(databaseProvider), client: client);
+  return MultiOpenFoodFactsService(
+    ref.watch(databaseProvider),
+    config.value ?? OpenFoodFactsConfig.defaultConfig,
+    client: client,
+  );
 });
 
 final receiptOcrServiceProvider =
@@ -85,6 +101,14 @@ final pantryEntriesProvider = StreamProvider<List<PantryEntry>>(
   (ref) => ref.watch(pantryRepositoryProvider).watchPantry(),
 );
 
+/// Aggregated pantry view grouped by product type (e.g., "Long-grain Rice" = sum of all brands).
+final pantryByProductTypeProvider = StreamProvider<List<ProductTypeEntry>>(
+  (ref) => ref.watch(pantryRepositoryProvider).watchPantryByProductType(),
+);
+
+/// Whether to group pantry by product type instead of individual items.
+final pantryGroupByProductTypeProvider = StateProvider<bool>((ref) => false);
+
 final itemProvider = StreamProvider.family<Item?, int>(
   (ref, id) => ref.watch(pantryRepositoryProvider).watchItem(id),
 );
@@ -96,7 +120,6 @@ final itemBatchesProvider = StreamProvider.family<List<StockBatch>, int>(
 final itemStorePricesProvider = StreamProvider.family<List<StorePrice>, int>(
   (ref, id) => ref.watch(pantryRepositoryProvider).watchStorePrices(id),
 );
-
 final recipeMatchesProvider = StreamProvider<List<RecipeMatch>>(
   (ref) => ref.watch(recipeRepositoryProvider).watchCookableRecipes(),
 );

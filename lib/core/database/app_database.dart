@@ -13,6 +13,7 @@ part 'app_database.g.dart';
   tables: [
     Supermarkets,
     Items,
+    ProductTypes,
     PurchaseLogs,
     StockBatches,
     PriceObservations,
@@ -42,7 +43,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   static const _seedSupermarkets = <(String, String, String)>[
     ('continente', 'Continente', '#E30613'),
@@ -74,6 +75,21 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(
                 shoppingListItems, shoppingListItems.archivedAt);
           }
+          // v4: Add ProductTypes table and productTypeId column to Items.
+          if (from < 4) {
+            await m.addColumn(items, items.productTypeId);
+            // ProductTypes table will be created by createAll() on fresh installs.
+            // For existing DBs, we need to create it manually.
+            await customStatement('''
+              CREATE TABLE IF NOT EXISTS product_types (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL UNIQUE,
+                pantry_section TEXT NOT NULL,
+                base_unit TEXT NOT NULL,
+                created_at INTEGER NOT NULL
+              )
+            ''');
+          }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
@@ -100,12 +116,14 @@ class AppDatabase extends _$AppDatabase {
   // -------------------------------------------------------------------------
   // Shared queries
   // -------------------------------------------------------------------------
-
   Future<List<Supermarket>> allSupermarkets() =>
       (select(supermarkets)..orderBy([(s) => OrderingTerm.asc(s.id)])).get();
 
   Stream<List<Supermarket>> watchSupermarkets() =>
       (select(supermarkets)..orderBy([(s) => OrderingTerm.asc(s.id)])).watch();
+
+  Future<List<ProductType>> allProductTypes() =>
+      (select(productTypes)..orderBy([(pt) => OrderingTerm.asc(pt.name)])).get();
 
   Future<double> totalRemaining(int itemId) async {
     final sum = stockBatches.remainingQty.sum();

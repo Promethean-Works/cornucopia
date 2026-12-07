@@ -9,6 +9,79 @@ class PantryRepository {
   PantryRepository(this._db);
   final AppDatabase _db;
 
+  // ---- Product Type Methods --------------------------------------------------
+
+  /// Creates a new product type or returns existing one with the same name.
+  Future<int> getOrCreateProductType({
+    required String name,
+    required String pantrySection,
+    required BaseUnit baseUnit,
+  }) async {
+    final existing = await (_db.select(_db.productTypes)
+          ..where((pt) => pt.name.equals(name.trim())))
+        .getSingleOrNull();
+    if (existing != null) return existing.id;
+    return _db.into(_db.productTypes).insert(
+      ProductTypesCompanion.insert(
+        name: name.trim(),
+        pantrySection: pantrySection,
+        baseUnit: baseUnit,
+      ),
+    );
+  }
+
+  Future<List<ProductType>> allProductTypes() =>
+      (_db.select(_db.productTypes)..orderBy([(pt) => OrderingTerm.asc(pt.name)])).get();
+
+  Stream<List<ProductType>> watchProductTypes() =>
+      (_db.select(_db.productTypes)..orderBy([(pt) => OrderingTerm.asc(pt.name)])).watch();
+
+  Future<ProductType?> findProductTypeByName(String name) =>
+      (_db.select(_db.productTypes)
+            ..where((pt) => pt.name.lower().equals(name.trim().toLowerCase())))
+          .getSingleOrNull();
+
+  Future<void> updateProductType(ProductType productType) =>
+      _db.update(_db.productTypes).replace(productType);
+
+  Future<void> deleteProductType(int id) =>
+      (_db.delete(_db.productTypes)..where((pt) => pt.id.equals(id))).go();
+
+  /// Adds an item with an optional product type, creating the product type if needed.
+  Future<int> addItemWithProductType({
+    required String name,
+    required String pantrySection,
+    required FinanceCategory financeCategory,
+    required BaseUnit baseUnit,
+    String? barcode,
+    double minStockQty = 0,
+    bool autoRestock = false,
+    double defaultRestockQty = 1,
+    String? productTypeName,
+  }) async {
+    int? productTypeId;
+    if (productTypeName != null && productTypeName.trim().isNotEmpty) {
+      productTypeId = await getOrCreateProductType(
+        name: productTypeName.trim(),
+        pantrySection: pantrySection,
+        baseUnit: baseUnit,
+      );
+    }
+    return _db.into(_db.items).insert(
+      ItemsCompanion.insert(
+        name: name.trim(),
+        barcode: Value(barcode),
+        pantrySection: pantrySection,
+        financeCategory: financeCategory,
+        baseUnit: baseUnit,
+        minStockQty: Value(minStockQty),
+        autoRestock: Value(autoRestock),
+        defaultRestockQty: Value(defaultRestockQty),
+        productTypeId: Value(productTypeId),
+      ),
+    );
+  }
+
   // ---- Streams -------------------------------------------------------------
 
   Stream<List<PantryEntry>> watchPantry() =>
@@ -40,6 +113,104 @@ class PantryRepository {
               );
             }(),
         ];
+      });
+
+  /// Aggregated pantry view grouped by product type.
+  Stream<List<ProductTypeEntry>> watchPantryByProductType() =>
+      _db.watchComputed({_db.items, _db.stockBatches, _db.productTypes}, () async {
+        final items = await (_db.select(
+          _db.items,
+        )..orderBy([(i) => OrderingTerm.asc(i.name)])).get();
+        final batches =
+            await (_db.select(_db.stockBatches)..orderBy([
+                  (b) => OrderingTerm.desc(b.createdAt),
+                  (b) => OrderingTerm.desc(b.id),
+                ]))
+                .get();
+        final productTypes = await _db.allProductTypes();
+        final productTypeMap = {for (final pt in productTypes) pt.id: pt};
+
+        final now = DateTime.now();
+
+        // Build pantry entries per item
+        final Map<int, PantryEntry> entriesByItem = {};
+        for (final item in items) {
+          final mine = batches.where((b) => b.itemId == item.id).toList();
+          final live = mine.where((b) => b.remainingQty > 0);
+          final expiries =
+              live.map((b) => b.expiresAt).whereType<DateTime>().toList()
+                ..sort();
+          entriesByItem[item.id] = PantryEntry(
+            item: item,
+            totalQty: live.fold<double>(0, (s, b) => s + b.remainingQty),
+            nextExpiry: expiries.isEmpty ? null : expiries.first,
+            latestPrice: mine.isEmpty ? null : mine.first.pricePaid,
+            now: now,
+          );
+        }
+
+        // Group by product type
+        final Map<int, List<PantryEntry>> byProductType = {};
+        final List<PantryEntry> ungrouped = [];
+
+        for (final entry in entriesByItem.values) {
+          final ptId = entry.item.productTypeId;
+          if (ptId != null && productTypeMap.containsKey(ptId)) {
+            byProductType.putIfAbsent(ptId, () => []).add(entry);
+          } else {
+            ungrouped.add(entry);
+          }
+        }
+
+        // Build product type entries
+        final List<ProductTypeEntry> result = [];
+
+        for (final entry in byProductType.entries) {
+          final ptId = entry.key;
+          final itemEntries = entry.value;
+          final pt = productTypeMap[ptId]!;
+          final totalQty = itemEntries.fold<double>(0, (s, e) => s + e.totalQty);
+          final expiries = itemEntries
+              .map((e) => e.nextExpiry)
+              .whereType<DateTime>()
+              .toList()
+            ..sort();
+          result.add(ProductTypeEntry(
+            productType: pt,
+            totalQty: totalQty,
+            nextExpiry: expiries.isEmpty ? null : expiries.first,
+            items: itemEntries,
+            now: now,
+          ));
+        }
+
+        // Add ungrouped items as "Other" pseudo-type
+        if (ungrouped.isNotEmpty) {
+          final totalQty = ungrouped.fold<double>(0, (s, e) => s + e.totalQty);
+          final expiries = ungrouped
+              .map((e) => e.nextExpiry)
+              .whereType<DateTime>()
+              .toList()
+            ..sort();
+          // Create a synthetic product type for ungrouped items
+          result.add(ProductTypeEntry(
+            productType: ProductType(
+              id: -1,
+              name: 'Other',
+              pantrySection: 'Pantry',
+              baseUnit: BaseUnit.pcs,
+              createdAt: DateTime.now(),
+            ),
+            totalQty: totalQty,
+            nextExpiry: expiries.isEmpty ? null : expiries.first,
+            items: ungrouped,
+            now: now,
+          ));
+        }
+
+        // Sort by name
+        result.sort((a, b) => a.productType.name.compareTo(b.productType.name));
+        return result;
       });
 
   Stream<Item?> watchItem(int id) => (_db.select(
@@ -198,7 +369,6 @@ class PantryRepository {
           );
           remaining -= take;
         }
-
         final item = await (_db.select(
           _db.items,
         )..where((i) => i.id.equals(itemId))).getSingle();

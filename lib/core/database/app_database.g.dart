@@ -307,6 +307,361 @@ class SupermarketsCompanion extends UpdateCompanion<Supermarket> {
   }
 }
 
+class $ProductTypesTable extends ProductTypes
+    with TableInfo<$ProductTypesTable, ProductType> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ProductTypesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _pantrySectionMeta = const VerificationMeta(
+    'pantrySection',
+  );
+  @override
+  late final GeneratedColumn<String> pantrySection = GeneratedColumn<String>(
+    'pantry_section',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<BaseUnit, String> baseUnit =
+      GeneratedColumn<String>(
+        'base_unit',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<BaseUnit>($ProductTypesTable.$converterbaseUnit);
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    pantrySection,
+    baseUnit,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'product_types';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ProductType> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('pantry_section')) {
+      context.handle(
+        _pantrySectionMeta,
+        pantrySection.isAcceptableOrUnknown(
+          data['pantry_section']!,
+          _pantrySectionMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_pantrySectionMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ProductType map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ProductType(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      pantrySection: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pantry_section'],
+      )!,
+      baseUnit: $ProductTypesTable.$converterbaseUnit.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}base_unit'],
+        )!,
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ProductTypesTable createAlias(String alias) {
+    return $ProductTypesTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<BaseUnit, String> $converterbaseUnit =
+      const BaseUnitConverter();
+}
+
+class ProductType extends DataClass implements Insertable<ProductType> {
+  final int id;
+  final String name;
+  final String pantrySection;
+  final BaseUnit baseUnit;
+  final DateTime createdAt;
+  const ProductType({
+    required this.id,
+    required this.name,
+    required this.pantrySection,
+    required this.baseUnit,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['name'] = Variable<String>(name);
+    map['pantry_section'] = Variable<String>(pantrySection);
+    {
+      map['base_unit'] = Variable<String>(
+        $ProductTypesTable.$converterbaseUnit.toSql(baseUnit),
+      );
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  ProductTypesCompanion toCompanion(bool nullToAbsent) {
+    return ProductTypesCompanion(
+      id: Value(id),
+      name: Value(name),
+      pantrySection: Value(pantrySection),
+      baseUnit: Value(baseUnit),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory ProductType.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ProductType(
+      id: serializer.fromJson<int>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      pantrySection: serializer.fromJson<String>(json['pantrySection']),
+      baseUnit: serializer.fromJson<BaseUnit>(json['baseUnit']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'name': serializer.toJson<String>(name),
+      'pantrySection': serializer.toJson<String>(pantrySection),
+      'baseUnit': serializer.toJson<BaseUnit>(baseUnit),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  ProductType copyWith({
+    int? id,
+    String? name,
+    String? pantrySection,
+    BaseUnit? baseUnit,
+    DateTime? createdAt,
+  }) => ProductType(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    pantrySection: pantrySection ?? this.pantrySection,
+    baseUnit: baseUnit ?? this.baseUnit,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  ProductType copyWithCompanion(ProductTypesCompanion data) {
+    return ProductType(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      pantrySection: data.pantrySection.present
+          ? data.pantrySection.value
+          : this.pantrySection,
+      baseUnit: data.baseUnit.present ? data.baseUnit.value : this.baseUnit,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProductType(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('pantrySection: $pantrySection, ')
+          ..write('baseUnit: $baseUnit, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, pantrySection, baseUnit, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ProductType &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.pantrySection == this.pantrySection &&
+          other.baseUnit == this.baseUnit &&
+          other.createdAt == this.createdAt);
+}
+
+class ProductTypesCompanion extends UpdateCompanion<ProductType> {
+  final Value<int> id;
+  final Value<String> name;
+  final Value<String> pantrySection;
+  final Value<BaseUnit> baseUnit;
+  final Value<DateTime> createdAt;
+  const ProductTypesCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.pantrySection = const Value.absent(),
+    this.baseUnit = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  ProductTypesCompanion.insert({
+    this.id = const Value.absent(),
+    required String name,
+    required String pantrySection,
+    required BaseUnit baseUnit,
+    this.createdAt = const Value.absent(),
+  }) : name = Value(name),
+       pantrySection = Value(pantrySection),
+       baseUnit = Value(baseUnit);
+  static Insertable<ProductType> custom({
+    Expression<int>? id,
+    Expression<String>? name,
+    Expression<String>? pantrySection,
+    Expression<String>? baseUnit,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (pantrySection != null) 'pantry_section': pantrySection,
+      if (baseUnit != null) 'base_unit': baseUnit,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  ProductTypesCompanion copyWith({
+    Value<int>? id,
+    Value<String>? name,
+    Value<String>? pantrySection,
+    Value<BaseUnit>? baseUnit,
+    Value<DateTime>? createdAt,
+  }) {
+    return ProductTypesCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      pantrySection: pantrySection ?? this.pantrySection,
+      baseUnit: baseUnit ?? this.baseUnit,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (pantrySection.present) {
+      map['pantry_section'] = Variable<String>(pantrySection.value);
+    }
+    if (baseUnit.present) {
+      map['base_unit'] = Variable<String>(
+        $ProductTypesTable.$converterbaseUnit.toSql(baseUnit.value),
+      );
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProductTypesCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('pantrySection: $pantrySection, ')
+          ..write('baseUnit: $baseUnit, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -415,6 +770,20 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
         requiredDuringInsert: false,
         defaultValue: const Constant(1),
       );
+  static const VerificationMeta _productTypeIdMeta = const VerificationMeta(
+    'productTypeId',
+  );
+  @override
+  late final GeneratedColumn<int> productTypeId = GeneratedColumn<int>(
+    'product_type_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES product_types (id) ON DELETE SET NULL',
+    ),
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -438,6 +807,7 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
     minStockQty,
     autoRestock,
     defaultRestockQty,
+    productTypeId,
     createdAt,
   ];
   @override
@@ -507,6 +877,15 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
         ),
       );
     }
+    if (data.containsKey('product_type_id')) {
+      context.handle(
+        _productTypeIdMeta,
+        productTypeId.isAcceptableOrUnknown(
+          data['product_type_id']!,
+          _productTypeIdMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -562,6 +941,10 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
         DriftSqlType.double,
         data['${effectivePrefix}default_restock_qty'],
       )!,
+      productTypeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}product_type_id'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -590,6 +973,7 @@ class Item extends DataClass implements Insertable<Item> {
   final double minStockQty;
   final bool autoRestock;
   final double defaultRestockQty;
+  final int? productTypeId;
   final DateTime createdAt;
   const Item({
     required this.id,
@@ -601,6 +985,7 @@ class Item extends DataClass implements Insertable<Item> {
     required this.minStockQty,
     required this.autoRestock,
     required this.defaultRestockQty,
+    this.productTypeId,
     required this.createdAt,
   });
   @override
@@ -625,6 +1010,9 @@ class Item extends DataClass implements Insertable<Item> {
     map['min_stock_qty'] = Variable<double>(minStockQty);
     map['auto_restock'] = Variable<bool>(autoRestock);
     map['default_restock_qty'] = Variable<double>(defaultRestockQty);
+    if (!nullToAbsent || productTypeId != null) {
+      map['product_type_id'] = Variable<int>(productTypeId);
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     return map;
   }
@@ -642,6 +1030,9 @@ class Item extends DataClass implements Insertable<Item> {
       minStockQty: Value(minStockQty),
       autoRestock: Value(autoRestock),
       defaultRestockQty: Value(defaultRestockQty),
+      productTypeId: productTypeId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(productTypeId),
       createdAt: Value(createdAt),
     );
   }
@@ -663,6 +1054,7 @@ class Item extends DataClass implements Insertable<Item> {
       minStockQty: serializer.fromJson<double>(json['minStockQty']),
       autoRestock: serializer.fromJson<bool>(json['autoRestock']),
       defaultRestockQty: serializer.fromJson<double>(json['defaultRestockQty']),
+      productTypeId: serializer.fromJson<int?>(json['productTypeId']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
   }
@@ -679,6 +1071,7 @@ class Item extends DataClass implements Insertable<Item> {
       'minStockQty': serializer.toJson<double>(minStockQty),
       'autoRestock': serializer.toJson<bool>(autoRestock),
       'defaultRestockQty': serializer.toJson<double>(defaultRestockQty),
+      'productTypeId': serializer.toJson<int?>(productTypeId),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
   }
@@ -693,6 +1086,7 @@ class Item extends DataClass implements Insertable<Item> {
     double? minStockQty,
     bool? autoRestock,
     double? defaultRestockQty,
+    Value<int?> productTypeId = const Value.absent(),
     DateTime? createdAt,
   }) => Item(
     id: id ?? this.id,
@@ -704,6 +1098,9 @@ class Item extends DataClass implements Insertable<Item> {
     minStockQty: minStockQty ?? this.minStockQty,
     autoRestock: autoRestock ?? this.autoRestock,
     defaultRestockQty: defaultRestockQty ?? this.defaultRestockQty,
+    productTypeId: productTypeId.present
+        ? productTypeId.value
+        : this.productTypeId,
     createdAt: createdAt ?? this.createdAt,
   );
   Item copyWithCompanion(ItemsCompanion data) {
@@ -727,6 +1124,9 @@ class Item extends DataClass implements Insertable<Item> {
       defaultRestockQty: data.defaultRestockQty.present
           ? data.defaultRestockQty.value
           : this.defaultRestockQty,
+      productTypeId: data.productTypeId.present
+          ? data.productTypeId.value
+          : this.productTypeId,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
   }
@@ -743,6 +1143,7 @@ class Item extends DataClass implements Insertable<Item> {
           ..write('minStockQty: $minStockQty, ')
           ..write('autoRestock: $autoRestock, ')
           ..write('defaultRestockQty: $defaultRestockQty, ')
+          ..write('productTypeId: $productTypeId, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -759,6 +1160,7 @@ class Item extends DataClass implements Insertable<Item> {
     minStockQty,
     autoRestock,
     defaultRestockQty,
+    productTypeId,
     createdAt,
   );
   @override
@@ -774,6 +1176,7 @@ class Item extends DataClass implements Insertable<Item> {
           other.minStockQty == this.minStockQty &&
           other.autoRestock == this.autoRestock &&
           other.defaultRestockQty == this.defaultRestockQty &&
+          other.productTypeId == this.productTypeId &&
           other.createdAt == this.createdAt);
 }
 
@@ -787,6 +1190,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
   final Value<double> minStockQty;
   final Value<bool> autoRestock;
   final Value<double> defaultRestockQty;
+  final Value<int?> productTypeId;
   final Value<DateTime> createdAt;
   const ItemsCompanion({
     this.id = const Value.absent(),
@@ -798,6 +1202,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     this.minStockQty = const Value.absent(),
     this.autoRestock = const Value.absent(),
     this.defaultRestockQty = const Value.absent(),
+    this.productTypeId = const Value.absent(),
     this.createdAt = const Value.absent(),
   });
   ItemsCompanion.insert({
@@ -810,6 +1215,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     this.minStockQty = const Value.absent(),
     this.autoRestock = const Value.absent(),
     this.defaultRestockQty = const Value.absent(),
+    this.productTypeId = const Value.absent(),
     this.createdAt = const Value.absent(),
   }) : name = Value(name),
        pantrySection = Value(pantrySection),
@@ -825,6 +1231,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     Expression<double>? minStockQty,
     Expression<bool>? autoRestock,
     Expression<double>? defaultRestockQty,
+    Expression<int>? productTypeId,
     Expression<DateTime>? createdAt,
   }) {
     return RawValuesInsertable({
@@ -837,6 +1244,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
       if (minStockQty != null) 'min_stock_qty': minStockQty,
       if (autoRestock != null) 'auto_restock': autoRestock,
       if (defaultRestockQty != null) 'default_restock_qty': defaultRestockQty,
+      if (productTypeId != null) 'product_type_id': productTypeId,
       if (createdAt != null) 'created_at': createdAt,
     });
   }
@@ -851,6 +1259,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     Value<double>? minStockQty,
     Value<bool>? autoRestock,
     Value<double>? defaultRestockQty,
+    Value<int?>? productTypeId,
     Value<DateTime>? createdAt,
   }) {
     return ItemsCompanion(
@@ -863,6 +1272,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
       minStockQty: minStockQty ?? this.minStockQty,
       autoRestock: autoRestock ?? this.autoRestock,
       defaultRestockQty: defaultRestockQty ?? this.defaultRestockQty,
+      productTypeId: productTypeId ?? this.productTypeId,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -901,6 +1311,9 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     if (defaultRestockQty.present) {
       map['default_restock_qty'] = Variable<double>(defaultRestockQty.value);
     }
+    if (productTypeId.present) {
+      map['product_type_id'] = Variable<int>(productTypeId.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -919,6 +1332,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
           ..write('minStockQty: $minStockQty, ')
           ..write('autoRestock: $autoRestock, ')
           ..write('defaultRestockQty: $defaultRestockQty, ')
+          ..write('productTypeId: $productTypeId, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -4403,6 +4817,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $SupermarketsTable supermarkets = $SupermarketsTable(this);
+  late final $ProductTypesTable productTypes = $ProductTypesTable(this);
   late final $ItemsTable items = $ItemsTable(this);
   late final $PurchaseLogsTable purchaseLogs = $PurchaseLogsTable(this);
   late final $StockBatchesTable stockBatches = $StockBatchesTable(this);
@@ -4418,6 +4833,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index idxItemsBarcode = Index(
     'idx_items_barcode',
     'CREATE INDEX idx_items_barcode ON items (barcode)',
+  );
+  late final Index idxItemsProductType = Index(
+    'idx_items_product_type',
+    'CREATE INDEX idx_items_product_type ON items (product_type_id)',
   );
   late final Index idxPurchaseLogsDate = Index(
     'idx_purchase_logs_date',
@@ -4441,6 +4860,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     supermarkets,
+    productTypes,
     items,
     purchaseLogs,
     stockBatches,
@@ -4451,6 +4871,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     productCache,
     receiptAliases,
     idxItemsBarcode,
+    idxItemsProductType,
     idxPurchaseLogsDate,
     idxStockBatchesItem,
     idxPriceObsItem,
@@ -4458,6 +4879,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'product_types',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('items', kind: UpdateKind.update)],
+    ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
         'items',
@@ -4900,6 +5328,306 @@ typedef $$SupermarketsTableProcessedTableManager =
         bool shoppingListItemsRefs,
       })
     >;
+typedef $$ProductTypesTableCreateCompanionBuilder =
+    ProductTypesCompanion Function({
+      Value<int> id,
+      required String name,
+      required String pantrySection,
+      required BaseUnit baseUnit,
+      Value<DateTime> createdAt,
+    });
+typedef $$ProductTypesTableUpdateCompanionBuilder =
+    ProductTypesCompanion Function({
+      Value<int> id,
+      Value<String> name,
+      Value<String> pantrySection,
+      Value<BaseUnit> baseUnit,
+      Value<DateTime> createdAt,
+    });
+
+final class $$ProductTypesTableReferences
+    extends BaseReferences<_$AppDatabase, $ProductTypesTable, ProductType> {
+  $$ProductTypesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$ItemsTable, List<Item>> _itemsRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.items,
+    aliasName: 'product_types__id__items__product_type_id',
+  );
+
+  $$ItemsTableProcessedTableManager get itemsRefs {
+    final manager = $$ItemsTableTableManager(
+      $_db,
+      $_db.items,
+    ).filter((f) => f.productTypeId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_itemsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$ProductTypesTableFilterComposer
+    extends Composer<_$AppDatabase, $ProductTypesTable> {
+  $$ProductTypesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pantrySection => $composableBuilder(
+    column: $table.pantrySection,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<BaseUnit, BaseUnit, String> get baseUnit =>
+      $composableBuilder(
+        column: $table.baseUnit,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> itemsRefs(
+    Expression<bool> Function($$ItemsTableFilterComposer f) f,
+  ) {
+    final $$ItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.items,
+      getReferencedColumn: (t) => t.productTypeId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.items,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$ProductTypesTableOrderingComposer
+    extends Composer<_$AppDatabase, $ProductTypesTable> {
+  $$ProductTypesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pantrySection => $composableBuilder(
+    column: $table.pantrySection,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get baseUnit => $composableBuilder(
+    column: $table.baseUnit,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ProductTypesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ProductTypesTable> {
+  $$ProductTypesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get pantrySection => $composableBuilder(
+    column: $table.pantrySection,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<BaseUnit, String> get baseUnit =>
+      $composableBuilder(column: $table.baseUnit, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  Expression<T> itemsRefs<T extends Object>(
+    Expression<T> Function($$ItemsTableAnnotationComposer a) f,
+  ) {
+    final $$ItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.items,
+      getReferencedColumn: (t) => t.productTypeId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.items,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$ProductTypesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ProductTypesTable,
+          ProductType,
+          $$ProductTypesTableFilterComposer,
+          $$ProductTypesTableOrderingComposer,
+          $$ProductTypesTableAnnotationComposer,
+          $$ProductTypesTableCreateCompanionBuilder,
+          $$ProductTypesTableUpdateCompanionBuilder,
+          (ProductType, $$ProductTypesTableReferences),
+          ProductType,
+          PrefetchHooks Function({bool itemsRefs})
+        > {
+  $$ProductTypesTableTableManager(_$AppDatabase db, $ProductTypesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ProductTypesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ProductTypesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ProductTypesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> pantrySection = const Value.absent(),
+                Value<BaseUnit> baseUnit = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => ProductTypesCompanion(
+                id: id,
+                name: name,
+                pantrySection: pantrySection,
+                baseUnit: baseUnit,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String name,
+                required String pantrySection,
+                required BaseUnit baseUnit,
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => ProductTypesCompanion.insert(
+                id: id,
+                name: name,
+                pantrySection: pantrySection,
+                baseUnit: baseUnit,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ProductTypesTable, ProductType>(table),
+                  $$ProductTypesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({itemsRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [if (itemsRefs) db.items],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (itemsRefs)
+                    await $_getPrefetchedDataByColumns<
+                      ProductType,
+                      $ProductTypesTable,
+                      Item,
+                      $ItemsTable
+                    >(
+                      currentTable: table,
+                      referencedTable: $$ProductTypesTableReferences
+                          ._itemsRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$ProductTypesTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).itemsRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'product_type_id',
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$ProductTypesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ProductTypesTable,
+      ProductType,
+      $$ProductTypesTableFilterComposer,
+      $$ProductTypesTableOrderingComposer,
+      $$ProductTypesTableAnnotationComposer,
+      $$ProductTypesTableCreateCompanionBuilder,
+      $$ProductTypesTableUpdateCompanionBuilder,
+      (ProductType, $$ProductTypesTableReferences),
+      ProductType,
+      PrefetchHooks Function({bool itemsRefs})
+    >;
 typedef $$ItemsTableCreateCompanionBuilder = ItemsCompanion Function({
   Value<int> id,
   required String name,
@@ -4910,6 +5638,7 @@ typedef $$ItemsTableCreateCompanionBuilder = ItemsCompanion Function({
   Value<double> minStockQty,
   Value<bool> autoRestock,
   Value<double> defaultRestockQty,
+  Value<int?> productTypeId,
   Value<DateTime> createdAt,
 });
 typedef $$ItemsTableUpdateCompanionBuilder = ItemsCompanion Function({
@@ -4922,12 +5651,30 @@ typedef $$ItemsTableUpdateCompanionBuilder = ItemsCompanion Function({
   Value<double> minStockQty,
   Value<bool> autoRestock,
   Value<double> defaultRestockQty,
+  Value<int?> productTypeId,
   Value<DateTime> createdAt,
 });
 
 final class $$ItemsTableReferences
     extends BaseReferences<_$AppDatabase, $ItemsTable, Item> {
   $$ItemsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $ProductTypesTable _productTypeIdTable(_$AppDatabase db) =>
+      db.productTypes.createAlias('items__product_type_id__product_types__id');
+
+  $$ProductTypesTableProcessedTableManager? get productTypeId {
+    final $_column = $_itemColumn<int>('product_type_id');
+    if ($_column == null) return null;
+    final manager = $$ProductTypesTableTableManager(
+      $_db,
+      $_db.productTypes,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_productTypeIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
 
   static MultiTypedResultKey<$StockBatchesTable, List<StockBatch>>
   _stockBatchesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
@@ -5088,6 +5835,29 @@ class $$ItemsTableFilterComposer extends Composer<_$AppDatabase, $ItemsTable> {
     column: $table.createdAt,
     builder: (column) => ColumnFilters(column),
   );
+
+  $$ProductTypesTableFilterComposer get productTypeId {
+    final $$ProductTypesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.productTypeId,
+      referencedTable: $db.productTypes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProductTypesTableFilterComposer(
+            $db: $db,
+            $table: $db.productTypes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 
   Expression<bool> stockBatchesRefs(
     Expression<bool> Function($$StockBatchesTableFilterComposer f) f,
@@ -5273,6 +6043,29 @@ class $$ItemsTableOrderingComposer
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  $$ProductTypesTableOrderingComposer get productTypeId {
+    final $$ProductTypesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.productTypeId,
+      referencedTable: $db.productTypes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProductTypesTableOrderingComposer(
+            $db: $db,
+            $table: $db.productTypes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$ItemsTableAnnotationComposer
@@ -5324,6 +6117,29 @@ class $$ItemsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$ProductTypesTableAnnotationComposer get productTypeId {
+    final $$ProductTypesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.productTypeId,
+      referencedTable: $db.productTypes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProductTypesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.productTypes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 
   Expression<T> stockBatchesRefs<T extends Object>(
     Expression<T> Function($$StockBatchesTableAnnotationComposer a) f,
@@ -5468,6 +6284,7 @@ class $$ItemsTableTableManager
           (Item, $$ItemsTableReferences),
           Item,
           PrefetchHooks Function({
+            bool productTypeId,
             bool stockBatchesRefs,
             bool priceObservationsRefs,
             bool recipeIngredientsRefs,
@@ -5497,6 +6314,7 @@ class $$ItemsTableTableManager
                 Value<double> minStockQty = const Value.absent(),
                 Value<bool> autoRestock = const Value.absent(),
                 Value<double> defaultRestockQty = const Value.absent(),
+                Value<int?> productTypeId = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => ItemsCompanion(
                 id: id,
@@ -5508,6 +6326,7 @@ class $$ItemsTableTableManager
                 minStockQty: minStockQty,
                 autoRestock: autoRestock,
                 defaultRestockQty: defaultRestockQty,
+                productTypeId: productTypeId,
                 createdAt: createdAt,
               ),
           createCompanionCallback:
@@ -5521,6 +6340,7 @@ class $$ItemsTableTableManager
                 Value<double> minStockQty = const Value.absent(),
                 Value<bool> autoRestock = const Value.absent(),
                 Value<double> defaultRestockQty = const Value.absent(),
+                Value<int?> productTypeId = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => ItemsCompanion.insert(
                 id: id,
@@ -5532,6 +6352,7 @@ class $$ItemsTableTableManager
                 minStockQty: minStockQty,
                 autoRestock: autoRestock,
                 defaultRestockQty: defaultRestockQty,
+                productTypeId: productTypeId,
                 createdAt: createdAt,
               ),
           withReferenceMapper: (p0) => p0
@@ -5544,6 +6365,7 @@ class $$ItemsTableTableManager
               .toList(),
           prefetchHooksCallback:
               ({
+                productTypeId = false,
                 stockBatchesRefs = false,
                 priceObservationsRefs = false,
                 recipeIngredientsRefs = false,
@@ -5559,7 +6381,36 @@ class $$ItemsTableTableManager
                     if (shoppingListItemsRefs) db.shoppingListItems,
                     if (receiptAliasesRefs) db.receiptAliases,
                   ],
-                  addJoins: null,
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (productTypeId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.productTypeId,
+                            referencedTable: $$ItemsTableReferences
+                                ._productTypeIdTable(db),
+                            referencedColumn: $$ItemsTableReferences
+                                ._productTypeIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+
+                        return state;
+                      },
                   getPrefetchedDataCallback: (items) async {
                     return [
                       if (stockBatchesRefs)
@@ -5683,6 +6534,7 @@ typedef $$ItemsTableProcessedTableManager =
       (Item, $$ItemsTableReferences),
       Item,
       PrefetchHooks Function({
+        bool productTypeId,
         bool stockBatchesRefs,
         bool priceObservationsRefs,
         bool recipeIngredientsRefs,
@@ -8861,6 +9713,8 @@ class $AppDatabaseManager {
   $AppDatabaseManager(this._db);
   $$SupermarketsTableTableManager get supermarkets =>
       $$SupermarketsTableTableManager(_db, _db.supermarkets);
+  $$ProductTypesTableTableManager get productTypes =>
+      $$ProductTypesTableTableManager(_db, _db.productTypes);
   $$ItemsTableTableManager get items =>
       $$ItemsTableTableManager(_db, _db.items);
   $$PurchaseLogsTableTableManager get purchaseLogs =>
