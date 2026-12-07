@@ -11,7 +11,7 @@ import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart
 import '../../../core/providers.dart';
 import '../../../core/theme/cornucopia_theme.dart';
 import '../../../core/widgets/common.dart';
-import '../data/open_food_facts_service.dart';
+import '../data/off_models.dart';
 import '../data/photo_cleanup.dart';
 import 'barcode_result_sheet.dart';
 

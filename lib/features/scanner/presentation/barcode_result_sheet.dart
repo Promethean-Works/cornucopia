@@ -9,7 +9,7 @@ import '../../../core/utils/format.dart';
 import '../../../core/widgets/common.dart';
 import '../../pantry/presentation/item_detail_screen.dart';
 import '../../pantry/presentation/item_form_sheet.dart';
-import '../data/open_food_facts_service.dart';
+import '../data/off_models.dart';
 
 /// Result of a barcode scan: known pantry item (with store prices), a new
 /// Open Food Facts product to add, or an unknown code.

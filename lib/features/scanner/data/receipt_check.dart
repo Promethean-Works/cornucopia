@@ -61,7 +61,7 @@ class TotalDifference {
   bool get large => delta.abs() > printed * 0.05;
 
   String get message {
-    final eur = (double v) => v.toStringAsFixed(2);
+    String eur(double v) => v.toStringAsFixed(2);
     final gap = eur(delta.abs());
     return delta > 0
         ? 'Items add up to ${eur(itemsSum)} but the receipt says '

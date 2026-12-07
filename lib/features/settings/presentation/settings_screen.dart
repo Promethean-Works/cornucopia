@@ -1,15 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/providers.dart';
 import '../../../core/theme/cornucopia_theme.dart';
 import '../../../core/widgets/common.dart';
+import '../../scanner/data/open_food_facts_config.dart';
 import '../data/backup_service.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return CornucopiaPage(
@@ -84,6 +85,33 @@ class SettingsScreen extends ConsumerWidget {
               await ref.read(sampleDataServiceProvider).load();
               return 'Sample data loaded.';
             }),
+          ),
+          const _Header('Open Food Facts'),
+          Consumer(
+            builder: (context, ref, _) {
+              final configAsync = ref.watch(openFoodFactsConfigProvider);
+              return configAsync.when(
+                data: (config) => ListTile(
+                  leading: const Icon(Icons.public_outlined),
+                  title: const Text('Region priority'),
+                  subtitle: Text(
+                    config.regions.map((r) => r.displayName).join(' → '),
+                  ),
+                  onTap: () => _showRegionPicker(context, ref, config),
+                ),
+                loading: () => const ListTile(
+                  leading: Icon(Icons.public_outlined),
+                  title: Text('Region priority'),
+                  subtitle: Text('Loading…'),
+                ),
+                error: (_, __) => ListTile(
+                  leading: const Icon(Icons.public_outlined),
+                  title: const Text('Region priority'),
+                  subtitle: const Text('Error loading config'),
+                  onTap: () => _showRegionPicker(context, ref, OpenFoodFactsConfig.defaultConfig),
+                ),
+              );
+            },
           ),
           const _Header('About'),
           ListTile(
@@ -161,6 +189,67 @@ class SettingsScreen extends ConsumerWidget {
       showSnack(context, 'Backup restored.');
     }
   }
+}
+/// Shows a dialog to reorder Open Food Facts region priorities.
+Future<void> _showRegionPicker(
+  BuildContext context,
+  WidgetRef ref,
+  OpenFoodFactsConfig currentConfig,
+) async {
+  final regions = List<OffRegion>.from(currentConfig.regions);
+  await showDialog<void>(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (context, setState) => AlertDialog(
+        title: const Text('Region priority'),
+        content: SizedBox(
+          width: 300,
+          child: ReorderableListView(
+            shrinkWrap: true,
+            children: [
+              for (int i = 0; i < regions.length; i++)
+                ListTile(
+                  key: ValueKey(regions[i]),
+                  leading: Icon(Icons.drag_handle, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  title: Text(regions[i].displayName),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () {
+                      if (regions.length > 1) {
+                        setState(() => regions.removeAt(i));
+                      }
+                    },
+                  ),
+                ),
+            ],
+            onReorderItem: (int oldIndex, int newIndex) {
+              setState(() {
+                if (oldIndex < newIndex) newIndex--;
+                final item = regions.removeAt(oldIndex);
+                regions.insert(newIndex, item);
+              });
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final prefs = await SharedPreferences.getInstance();
+              await prefs.setString('openFoodFactsConfig', OpenFoodFactsConfig(regions: regions).toJson());
+              // Invalidate the config provider to reload
+              ref.invalidate(openFoodFactsConfigProvider);
+              if (context.mounted) Navigator.pop(context);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _Header extends StatelessWidget {
