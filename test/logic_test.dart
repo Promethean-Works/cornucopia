@@ -47,6 +47,36 @@ void main() {
     defaultRestockQty: 2000,
   );
 
+  test(
+    'scan pack size prefers the barcode, then any price, then a batch',
+    () async {
+      final id = await milk();
+      expect(await pantry.scanPackSize(id, barcode: '560'), 1);
+      await pantry.addStockBatch(itemId: id, qty: 750, pricePaid: 1);
+      expect(await pantry.scanPackSize(id, barcode: '560'), 750);
+      final store = (await db.allSupermarkets()).first.id;
+      await pantry.logStorePrice(
+        itemId: id,
+        supermarketId: store,
+        packQty: 1000,
+        pricePaid: 1,
+        baseUnit: BaseUnit.ml,
+        barcode: '560',
+      );
+      await pantry.logStorePrice(
+        itemId: id,
+        supermarketId: store,
+        packQty: 500,
+        pricePaid: 1,
+        baseUnit: BaseUnit.ml,
+        barcode: '999',
+      );
+      expect(await pantry.scanPackSize(id, barcode: '560'), 1000);
+      expect(await pantry.scanPackSize(id, barcode: '999'), 500);
+      expect(await pantry.scanPackSize(id, barcode: 'other'), 500); // newest
+    },
+  );
+
   test('seeds the five supermarkets', () async {
     final stores = await db.allSupermarkets();
     expect(stores.map((s) => s.slug), [
