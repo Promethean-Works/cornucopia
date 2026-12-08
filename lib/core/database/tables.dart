@@ -217,6 +217,18 @@ class ProductCache extends Table {
   Set<Column> get primaryKey => {barcode};
 }
 
+/// Local cache of Tiny Plates recipe responses (offline lookups, quota saving).
+@DataClassName('CachedTinyPlatesResponse')
+class TinyPlatesCache extends Table {
+  TextColumn get key => text()(); // "recipe:<id>", plus "?<query>" if any
+  TextColumn get json => text()();
+  DateTimeColumn get fetchedAt => dateTime().withDefault(currentDateAndTime)();
+  IntColumn get expiresAt => integer()(); // Unix timestamp for cache expiry
+
+  @override
+  Set<Column> get primaryKey => {key};
+}
+
 /// Raw receipt text -> item mappings learned from user confirmations.
 @DataClassName('ReceiptAlias')
 class ReceiptAliases extends Table {

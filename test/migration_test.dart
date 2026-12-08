@@ -17,7 +17,7 @@ void main() {
   late SchemaVerifier verifier;
   setUpAll(() => verifier = SchemaVerifier(GeneratedHelper()));
 
-  const current = 4;
+  const current = 5;
 
   test('the latest schema snapshot is the app schema version', () async {
     final db = AppDatabase(NativeDatabase.memory());
@@ -139,5 +139,51 @@ void main() {
     // Deleting the type unlinks the item rather than deleting it.
     await db.delete(db.productTypes).go();
     expect((await db.select(db.items).getSingle()).productTypeId, isNull);
+  });
+  test('v4 data survives the upgrade to v5, which adds tiny_plates_cache',
+      () async {
+    final schema = await verifier.schemaAt(4);
+    const created = 1764547200;
+    schema.rawDatabase
+      ..execute(
+        'INSERT INTO product_types (id, name, pantry_section, base_unit, '
+        "created_at) VALUES (1, 'Long-grain Rice', 'Pantry', 'g', $created)",
+      )
+      ..execute(
+        'INSERT INTO items (id, name, barcode, pantry_section, '
+        'finance_category, base_unit, min_stock_qty, auto_restock, '
+        'default_restock_qty, product_type_id, created_at) '
+        "VALUES (1, 'Rice', '5601234567890', 'Pantry', 'groceries_food', "
+        "'g', 500, 1, 1000, 1, $created)",
+      )
+      ..execute(
+        'INSERT INTO product_cache (barcode, json, fetched_at) '
+        "VALUES ('5601234567890', '{}', $created)",
+      );
+
+    final db = AppDatabase(schema.newConnection());
+    addTearDown(db.close);
+    await verifier.migrateAndValidate(db, current);
+
+    final item = await db.select(db.items).getSingle();
+    expect(item.name, 'Rice');
+    expect(item.productTypeId, 1);
+    expect((await db.select(db.productTypes).getSingle()).name,
+        'Long-grain Rice');
+    expect(await db.select(db.productCache).get(), hasLength(1));
+
+    // The new table starts empty and accepts rows.
+    expect(await db.select(db.tinyPlatesCache).get(), isEmpty);
+    await db.into(db.tinyPlatesCache).insert(
+          TinyPlatesCacheCompanion.insert(
+            key: 'recipe:1',
+            json: '{}',
+            expiresAt: created + 86400,
+          ),
+        );
+    expect(
+      (await db.select(db.tinyPlatesCache).getSingle()).key,
+      'recipe:1',
+    );
   });
 }

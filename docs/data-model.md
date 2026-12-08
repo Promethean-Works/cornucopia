@@ -44,6 +44,7 @@ an alcoholic tag; you can change the category when adding the item.
 | `shopping_list_items` | Active and archived list rows | `item_id`, `needed_qty`, `estimated_price`, `preferred_supermarket_id`, `source`, `recipe_id`, `is_checked`, `archived_at` |
 | `product_cache` | Open Food Facts responses | `barcode`, `json`, `fetched_at` |
 | `receipt_aliases` | Learned receipt text → item | `alias` (unique), `item_id` |
+| `tiny_plates_cache` | Tiny Plates recipe responses, kept 14 days | `key` (`recipe:<id>`, plus `?servings=…&units=…` when asked for), `json`, `fetched_at`, `expires_at` (unix seconds) |
 
 `shopping_list_items.source` is one of `manual`, `low_stock_auto` or `recipe_missing`.
 
@@ -72,10 +73,11 @@ receipts match that item first.
 ## Migrations
 
 The schema version is declared in `AppDatabase`. Version 3 added `shopping_list_items.archived_at`; version 4 added `product_types`
-and `items.product_type_id`. Version 2
+and `items.product_type_id`; version 5
+added `tiny_plates_cache`. Version 2
 briefly shipped multiple shopping lists; that was dropped and its leftovers are harmless.
 
-`drift_schemas/` holds a JSON snapshot of each released schema (v1, v3 and v4; v2 never reached `main`), and
+`drift_schemas/` holds a JSON snapshot of each released schema (v1, v3, v4 and v5; v2 never reached `main`), and
 `test/migration_test.dart` upgrades every older snapshot to the current version, checks the result matches the
 generated schema and that data survives. When you bump `schemaVersion`:
 
