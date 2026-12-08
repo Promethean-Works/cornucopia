@@ -172,6 +172,34 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
   });
 
+  testWidgets('add to list tracks the typed name on every keystroke', (tester) async {
+    await pumpApp(tester, '/shop');
+    await tester.tap(find.byTooltip('Add item'));
+    await settle(tester);
+    final nameField = find.widgetWithText(TextField, 'Item name');
+    final unitPicker = find.widgetWithText(DropdownButtonFormField<BaseUnit>, 'Unit');
+
+    // A new name asks for a unit.
+    await tester.enterText(nameField, 'Oat Flakes');
+    await settle(tester);
+    expect(unitPicker, findsOneWidget);
+
+    // An existing item's name uses that item's unit instead.
+    await tester.enterText(nameField, 'whole milk');
+    await settle(tester);
+    expect(unitPicker, findsNothing);
+    expect(find.text('Quantity (ml)'), findsOneWidget);
+
+    // Back to a new name, then add it.
+    await tester.enterText(nameField, 'Oat Flakes');
+    await settle(tester);
+    expect(unitPicker, findsOneWidget);
+    await tester.tap(find.text('Add'));
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('Oat Flakes - 1'), findsOneWidget);
+  });
+
   testWidgets('ledger renders donut card and receipts', (tester) async {
     final lidl = (await db.allSupermarkets()).firstWhere((s) => s.slug == 'lidl');
     final milk = await (db.select(db.items)..where((i) => i.name.equals('Whole Milk'))).getSingle();
