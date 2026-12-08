@@ -7,6 +7,7 @@ import '../../../core/providers.dart';
 import '../../../core/theme/cornucopia_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/common.dart';
+import '../../../core/widgets/dispose_on_unmount.dart';
 import 'item_form_sheet.dart';
 
 class ItemDetailScreen extends ConsumerWidget {
@@ -79,18 +80,18 @@ class ItemDetailScreen extends ConsumerWidget {
   ) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: Text('Delete ${item.name}?'),
         content: const Text(
           'Its stock batches and price history are deleted too.',
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Delete'),
           ),
         ],
@@ -233,64 +234,65 @@ class _BatchesCard extends ConsumerWidget {
     DateTime? expires;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: const Text('Add stock'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: qtyC,
-                autofocus: true,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+      builder: (_) => DisposeOnUnmount(
+        notifiers: [qtyC, priceC],
+        child: StatefulBuilder(
+          builder: (context, setState) => AlertDialog(
+            title: const Text('Add stock'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: qtyC,
+                  autofocus: true,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: 'Quantity (${item.baseUnit.label})',
+                  ),
                 ),
-                decoration: InputDecoration(
-                  labelText: 'Quantity (${item.baseUnit.label})',
+                const SizedBox(height: 12),
+                TextField(
+                  controller: priceC,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Price paid',
+                    prefixText: '€ ',
+                  ),
                 ),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  icon: const Icon(Icons.event_outlined),
+                  label: Text(
+                    expires == null ? 'Set expiry date' : formatDate(expires!),
+                  ),
+                  onPressed: () async {
+                    final d = await pickFutureDate(context, initial: expires);
+                    if (d != null) setState(() => expires = d);
+                  },
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel'),
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: priceC,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: const InputDecoration(
-                  labelText: 'Price paid',
-                  prefixText: '€ ',
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextButton.icon(
-                icon: const Icon(Icons.event_outlined),
-                label: Text(
-                  expires == null ? 'Set expiry date' : formatDate(expires!),
-                ),
-                onPressed: () async {
-                  final d = await pickFutureDate(context, initial: expires);
-                  if (d != null) setState(() => expires = d);
-                },
+              FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size(88, 40)),
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Add'),
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size(88, 40)),
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Add'),
-            ),
-          ],
         ),
       ),
     );
     final qty = parseDecimal(qtyC.text);
     final price = parseDecimal(priceC.text) ?? 0;
-    qtyC.dispose();
-    priceC.dispose();
     if (ok != true || qty == null || qty <= 0) return;
     await ref
         .read(pantryRepositoryProvider)
@@ -307,28 +309,30 @@ Future<double?> _askNumber(BuildContext context, String label) async {
   final c = TextEditingController();
   final ok = await showDialog<bool>(
     context: context,
-    builder: (_) => AlertDialog(
-      content: TextField(
-        controller: c,
-        autofocus: true,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        decoration: InputDecoration(labelText: label),
-        onSubmitted: (_) => Navigator.pop(context, true),
+    builder: (dialogContext) => DisposeOnUnmount(
+      notifiers: [c],
+      child: AlertDialog(
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(labelText: label),
+          onSubmitted: (_) => Navigator.pop(dialogContext, true),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('OK'),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: const Text('OK'),
-        ),
-      ],
     ),
   );
   final v = ok == true ? parseDecimal(c.text) : null;
-  c.dispose();
   return v;
 }
 

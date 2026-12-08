@@ -89,6 +89,32 @@ void main() {
     expect(find.text('Carnaroli Rice'), findsWidgets);
   });
 
+  // Regression: dialogs disposed their TextEditingControllers as soon as
+  // showDialog returned, while the dialog was still animating out and its
+  // TextField still rebuilt ("A TextEditingController was used after being
+  // disposed").
+  testWidgets('add stock and use some dialogs close cleanly', (tester) async {
+    final rice = await (db.select(db.items)..where((i) => i.name.equals('Arborio Rice'))).getSingle();
+    await pumpApp(tester, '/pantry/item/${rice.id}');
+    await tester.tap(find.text('Add stock'));
+    await settle(tester);
+    await tester.enterText(find.widgetWithText(TextField, 'Quantity (g)'), '250');
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.byType(AlertDialog), findsNothing);
+
+    await tester.tap(find.text('Use some'));
+    await settle(tester);
+    await tester.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)), '50');
+    await tester.tap(find.text('OK'));
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.byType(AlertDialog), findsNothing);
+    // The dialog, not the item page, was popped.
+    expect(find.text('Active Stock Batches (FIFO)'), findsOneWidget);
+  });
+
   testWidgets('recipes ranked with match pill and add-missing', (tester) async {
     await pumpApp(tester, '/recipes');
     expect(find.text('Creamy Mushroom Risotto'), findsOneWidget);
@@ -120,6 +146,30 @@ void main() {
     await tester.tap(find.text('Checkout & Log Purchase'));
     await tester.pump();
     expect(find.text('Tick the items you bought first.'), findsOneWidget);
+  });
+
+  testWidgets('shopping dialogs close cleanly', (tester) async {
+    final milk = await (db.select(db.items)..where((i) => i.name.equals('Whole Milk'))).getSingle();
+    await db.upsertShoppingEntry(itemId: milk.id, qty: 2000, source: ListSource.lowStockAuto);
+    await pumpApp(tester, '/shop');
+
+    await tester.longPress(find.textContaining('Whole Milk - 2000ml'));
+    await settle(tester);
+    await tester.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)), '3000');
+    await tester.tap(find.text('Save'));
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('Whole Milk - 3000ml'), findsOneWidget);
+    expect(find.text('Shopping List'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Add item'));
+    await settle(tester);
+    await tester.enterText(find.widgetWithText(TextField, 'Item name'), 'Oat Flakes');
+    await settle(tester);
+    await tester.tap(find.text('Add'));
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.byType(AlertDialog), findsNothing);
   });
 
   testWidgets('ledger renders donut card and receipts', (tester) async {
