@@ -146,7 +146,9 @@ class CornucopiaPage extends StatelessWidget {
             Expanded(
               child: ClipRRect(
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-                child: ColoredBox(
+                // A Material, not a ColoredBox, so list tiles on the page can
+                // paint their ink splashes on it.
+                child: Material(
                   color: CornucopiaColors.canvas,
                   child: SizedBox.expand(child: child),
                 ),
@@ -185,8 +187,10 @@ class EmptyState extends StatelessWidget {
   final Widget? action;
 
   @override
+  // Scrollable so it never overflows when little height is left (small
+  // phones, the keyboard open).
   Widget build(BuildContext context) => Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(32),
           child: Column(
             mainAxisSize: MainAxisSize.min,

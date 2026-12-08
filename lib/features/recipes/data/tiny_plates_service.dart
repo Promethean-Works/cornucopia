@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
@@ -5,8 +6,10 @@ import 'package:http/http.dart' as http;
 
 import '../../../core/database/app_database.dart';
 import '../domain/tiny_plates_models.dart';
+import 'tiny_plates_usage.dart';
 
-/// Exception thrown when Tiny Plates API returns an error.
+/// An error from Tiny Plates, or from reaching it. [code] is the API's error
+/// code (https://www.tinyplates.dev/docs/errors) when it sent one.
 class TinyPlatesException implements Exception {
   const TinyPlatesException(this.message, {this.statusCode, this.code});
 
@@ -15,243 +18,204 @@ class TinyPlatesException implements Exception {
   final String? code;
 
   @override
-  String toString() => 'TinyPlatesException: $message (status: $statusCode, code: $code)';
+  String toString() => message;
 }
 
-/// Exception thrown when quota is exceeded (402).
-class TinyPlatesQuotaExceededException extends TinyPlatesException {
-  const TinyPlatesQuotaExceededException(super.message,
-      {super.statusCode, super.code, this.dailyLimit, this.weeklyLimit});
-
-  final int? dailyLimit;
-  final int? weeklyLimit;
-}
-
-/// Exception thrown when API key is invalid (401).
+/// The API key is missing, wrong, disabled or expired (401).
 class TinyPlatesAuthException extends TinyPlatesException {
   const TinyPlatesAuthException(super.message, {super.statusCode, super.code});
 }
 
-/// Exception thrown when rate limited (429).
-class TinyPlatesRateLimitException extends TinyPlatesException {
-  const TinyPlatesRateLimitException(super.message, {super.statusCode, super.code, this.retryAfter});
+/// A rate or quota limit was reached (429), or still applies from an earlier
+/// 429 so no request was sent.
+class TinyPlatesLimitException extends TinyPlatesException {
+  const TinyPlatesLimitException(
+    super.message, {
+    required this.until,
+    this.limit,
+    super.statusCode,
+    super.code,
+  });
 
-  final int? retryAfter;
+  final TinyPlatesLimit? limit;
+
+  /// When requests may be sent again.
+  final DateTime until;
 }
 
-/// Tiny Plates API client with local SQLite caching.
+/// Client for the Tiny Plates recipe API (https://www.tinyplates.dev/docs).
+///
+/// Responses are cached in `tiny_plates_cache`, which keeps recipes already
+/// seen available offline and saves quota (the free plan allows 50 requests
+/// a day).
 class TinyPlatesService {
-  TinyPlatesService(this._db, this._apiKey, {http.Client? client})
-      : _client = client ?? http.Client();
+  TinyPlatesService(
+    this._db,
+    this._apiKey,
+    this._usage, {
+    http.Client? client,
+    DateTime Function()? clock,
+  }) : _client = client ?? http.Client(),
+       _ownsClient = client == null,
+       _clock = clock ?? DateTime.now;
 
   final AppDatabase _db;
   final String _apiKey;
+  final TinyPlatesUsage _usage;
   final http.Client _client;
+  final bool _ownsClient;
+  final DateTime Function() _clock;
 
-  static const _baseUrl = 'https://api.tinyplates.dev';
-  static const _userAgent = 'Cornucopia/1.0 (open-source pantry app)';
+  static const host = 'api.tinyplates.dev';
+  static const _userAgent = 'Cornucopia (open-source pantry app)';
 
-  /// Search recipes by query.
-  /// Returns list of recipe summaries.
-  Future<List<TinyPlatesRecipeSummary>> search({
+  /// How long a recipe is served from the cache.
+  static const recipeCacheLifetime = Duration(days: 14);
+
+  /// How long a search result list is served from the cache.
+  static const searchCacheLifetime = Duration(days: 1);
+
+  /// Searches recipes. Each result is a full recipe and is also cached on
+  /// its own, so opening or importing it costs no further request.
+  Future<List<TinyPlatesRecipe>> search({
     required String query,
     int limit = 10,
-    String language = 'en',
-    List<TinyPlatesAllergen> withoutAllergens = const [],
-    String? fields,
-    Map<String, dynamic>? nutritionFilters,
+    List<TinyPlatesAllergen> without = const [],
   }) async {
-    final withoutParam = withoutAllergens.map((a) => a.id).join(',');
-
-    final queryParams = <String, String>{
-      'query': query,
-      'limit': limit.toString(),
-      'language': language,
-    };
-
-    if (withoutParam.isNotEmpty) {
-      queryParams['without'] = withoutParam;
+    final uri = Uri.https(host, '/search', {
+      'query': query.trim(),
+      'limit': '${limit.clamp(1, 50)}',
+      if (without.isNotEmpty) 'without': without.map((a) => a.id).join(','),
+    });
+    final key = 'search:${uri.query}';
+    var body = await _cached(key);
+    if (body == null) {
+      body = await _getJson(uri);
+      await _store(key, body, searchCacheLifetime);
+      for (final r in body['results'] as List? ?? const []) {
+        if (r is Map<String, dynamic> && r['id'] is String) {
+          await _store('recipe:${r['id']}', {'recipe': r}, recipeCacheLifetime);
+        }
+      }
     }
-    if (fields != null && fields.isNotEmpty) {
-      queryParams['fields'] = fields;
-    }
-    if (nutritionFilters != null) {
-      queryParams.addAll(nutritionFilters.map((k, v) => MapEntry(k, v.toString())));
-    }
-
-    final uri = Uri.https(_baseUrl.replaceFirst('https://', ''), '/search', queryParams);
-
-    final response = await _get(uri);
-    final body = jsonDecode(response.body) as Map<String, dynamic>;
-
-    if (body['results'] is! List) {
-      return [];
-    }
-
-    return (body['results'] as List)
-        .cast<Map<String, dynamic>>()
-        .map(TinyPlatesRecipeSummary.fromJson)
-        .toList();
+    return [
+      for (final r in body['results'] as List? ?? const [])
+        if (r is Map<String, dynamic> && r['id'] is String)
+          TinyPlatesRecipe.fromJson(r),
+    ];
   }
 
-  /// Fetch a single recipe by ID with full details.
+  /// One recipe, or null if Tiny Plates does not have it. [servings] and
+  /// [units] (`metric` or `imperial`) rescale it, and are part of the cache
+  /// key.
   Future<TinyPlatesRecipe?> getRecipe(
     String id, {
     int? servings,
-    String? units, // 'metric' or 'imperial'
+    String? units,
   }) async {
-    final queryParams = <String, String>{};
-    if (servings != null) queryParams['servings'] = servings.toString();
-    if (units != null) queryParams['units'] = units;
+    final params = {
+      if (servings != null) 'servings': '$servings',
+      'units': ?units,
+    };
+    final uri = Uri.https(host, '/recipes/$id', params.isEmpty ? null : params);
+    final key = params.isEmpty ? 'recipe:$id' : 'recipe:$id?${uri.query}';
+    var body = await _cached(key);
+    if (body == null) {
+      try {
+        body = await _getJson(uri);
+      } on TinyPlatesException catch (e) {
+        if (e.code == 'recipe_not_found') return null;
+        rethrow;
+      }
+      await _store(key, body, recipeCacheLifetime);
+    }
+    return body['recipe'] is Map<String, dynamic>
+        ? TinyPlatesRecipe.fromJson(body)
+        : null;
+  }
 
-    final uri = Uri.https(
-      _baseUrl.replaceFirst('https://', ''),
-      '/recipes/$id',
-      queryParams.isEmpty ? null : queryParams,
-    );
+  /// Checks the key with one request to `/vocabularies`, the cheapest call
+  /// that needs a key. Throws [TinyPlatesAuthException] for a bad key.
+  Future<void> checkConnection() async {
+    await _getJson(Uri.https(host, '/vocabularies'));
+  }
 
-    // Servings and units change the response, so they are part of the key.
-    final cacheKey =
-        uri.hasQuery ? 'recipe:$id?${uri.query}' : 'recipe:$id';
-    final cached = await _getCachedRecipe(cacheKey);
-    if (cached != null) return cached;
+  /// Deletes expired cache entries.
+  Future<void> clearExpiredCache() async {
+    final now = _unix(_clock());
+    await (_db.delete(
+      _db.tinyPlatesCache,
+    )..where((c) => c.expiresAt.isSmallerOrEqualValue(now))).go();
+  }
 
-    final response = await _get(uri);
-    final body = jsonDecode(response.body) as Map<String, dynamic>;
+  /// Number of cached responses.
+  Future<int> getCacheCount() async {
+    final count = _db.tinyPlatesCache.key.count();
+    final row = await (_db.selectOnly(
+      _db.tinyPlatesCache,
+    )..addColumns([count])).getSingle();
+    return row.read(count) ?? 0;
+  }
 
-    if (body['recipe'] is! Map) {
+  void dispose() {
+    if (_ownsClient) _client.close();
+  }
+
+  // ---------------------------------------------------------------------------
+
+  static int _unix(DateTime t) => t.millisecondsSinceEpoch ~/ 1000;
+
+  Future<Map<String, dynamic>?> _cached(String key) async {
+    final row =
+        await (_db.select(_db.tinyPlatesCache)..where(
+              (c) =>
+                  c.key.equals(key) &
+                  c.expiresAt.isBiggerThanValue(_unix(_clock())),
+            ))
+            .getSingleOrNull();
+    if (row == null) return null;
+    try {
+      final decoded = jsonDecode(row.json);
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } on FormatException {
       return null;
     }
-
-    final recipe = TinyPlatesRecipe.fromJson(body);
-
-    // Cache the recipe
-    await _cacheRecipe(cacheKey, recipe);
-
-    return recipe;
   }
 
-  /// Get popular recipes.
-  Future<List<TinyPlatesRecipeSummary>> getPopular({int limit = 10}) async {
-    final uri = Uri.https(
-      _baseUrl.replaceFirst('https://', ''),
-      '/popular',
-      {'limit': limit.toString()},
-    );
+  Future<void> _store(
+    String key,
+    Map<String, dynamic> body,
+    Duration lifetime,
+  ) async {
+    final now = _clock();
+    await _db
+        .into(_db.tinyPlatesCache)
+        .insertOnConflictUpdate(
+          TinyPlatesCacheCompanion.insert(
+            key: key,
+            json: jsonEncode(body),
+            fetchedAt: Value(now),
+            expiresAt: _unix(now.add(lifetime)),
+          ),
+        );
+  }
 
-    final response = await _get(uri);
-    final body = jsonDecode(response.body) as Map<String, dynamic>;
-
-    if (body['results'] is! List) {
-      return [];
+  /// GETs [uri] with the key and returns the decoded JSON object, mapping
+  /// errors to [TinyPlatesException]s. Sends nothing while an earlier limit
+  /// still applies.
+  Future<Map<String, dynamic>> _getJson(Uri uri) async {
+    final blockedUntil = _usage.blockedUntil;
+    if (blockedUntil != null) {
+      final limit = _usage.blockedBy;
+      throw TinyPlatesLimitException(
+        _limitMessage(limit),
+        limit: limit,
+        until: blockedUntil,
+        code: limit?.code,
+      );
     }
 
-    return (body['results'] as List)
-        .cast<Map<String, dynamic>>()
-        .map(TinyPlatesRecipeSummary.fromJson)
-        .toList();
-  }
-
-  /// Get similar recipes.
-  Future<List<TinyPlatesRecipeSummary>> getSimilar(
-    String id, {
-    int limit = 10,
-  }) async {
-    final uri = Uri.https(
-      _baseUrl.replaceFirst('https://', ''),
-      '/recipes/$id/similar',
-      {'limit': limit.toString()},
-    );
-
-    final response = await _get(uri);
-    final body = jsonDecode(response.body) as Map<String, dynamic>;
-
-    if (body['results'] is! List) {
-      return [];
-    }
-
-    return (body['results'] as List)
-        .cast<Map<String, dynamic>>()
-        .map(TinyPlatesRecipeSummary.fromJson)
-        .toList();
-  }
-
-  /// Get pantry recipes (ranked by pantry coverage).
-  /// Requires passing the pantry ingredient IDs.
-  Future<List<TinyPlatesRecipeSummary>> getPantryRecipes({
-    required List<String> pantryIngredientIds,
-    int limit = 10,
-  }) async {
-    final uri = Uri.https(
-      _baseUrl.replaceFirst('https://', ''),
-      '/pantry',
-      {
-        'ingredients': pantryIngredientIds.join(','),
-        'limit': limit.toString(),
-      },
-    );
-
-    final response = await _get(uri);
-    final body = jsonDecode(response.body) as Map<String, dynamic>;
-
-    if (body['results'] is! List) {
-      return [];
-    }
-
-    return (body['results'] as List)
-        .cast<Map<String, dynamic>>()
-        .map(TinyPlatesRecipeSummary.fromJson)
-        .toList();
-  }
-
-  /// Get shopping list for multiple recipes.
-  Future<Map<String, dynamic>> getShoppingList({
-    required List<String> recipeIds,
-    required List<int> servings,
-  }) async {
-    final uri = Uri.https(
-      _baseUrl.replaceFirst('https://', ''),
-      '/shopping-list',
-      {
-        'recipe_ids': recipeIds.join(','),
-        'servings': servings.join(','),
-      },
-    );
-
-    final response = await _get(uri);
-    return jsonDecode(response.body) as Map<String, dynamic>;
-  }
-
-  /// Resolve ingredient names to canonical IDs.
-  Future<List<Map<String, dynamic>>> resolveIngredients(List<String> names) async {
-    final uri = Uri.https(
-      _baseUrl.replaceFirst('https://', ''),
-      '/ingredients/resolve',
-      {'names': names.join(',')},
-    );
-
-    final response = await _get(uri);
-    final body = jsonDecode(response.body) as Map<String, dynamic>;
-
-    if (body['results'] is! List) {
-      return [];
-    }
-
-    return (body['results'] as List).cast<Map<String, dynamic>>();
-  }
-
-  /// Get vocabularies (cuisines, courses, diets, allergens, units).
-  Future<Map<String, List<String>>> getVocabularies() async {
-    final uri = Uri.https(_baseUrl.replaceFirst('https://', ''), '/vocabularies');
-    final response = await _get(uri);
-    final body = jsonDecode(response.body) as Map<String, dynamic>;
-
-    return body.map((k, v) => MapEntry(k, (v as List).cast<String>()));
-  }
-
-  /// Make a GET request with auth and error handling.
-  Future<http.Response> _get(Uri uri) async {
-    http.Response res;
+    final http.Response res;
     try {
       res = await _client
           .get(
@@ -263,92 +227,51 @@ class TinyPlatesService {
             },
           )
           .timeout(const Duration(seconds: 15));
-    } catch (e) {
-      throw TinyPlatesException('Network error: $e');
+    } on TimeoutException {
+      throw const TinyPlatesException('Tiny Plates did not answer in time.');
+    } on http.ClientException catch (e) {
+      throw TinyPlatesException('Could not reach Tiny Plates: ${e.message}');
     }
+    await _usage.recordRequest();
+
+    Map<String, dynamic>? body;
+    try {
+      final decoded = jsonDecode(res.body);
+      if (decoded is Map<String, dynamic>) body = decoded;
+    } on FormatException {
+      body = null;
+    }
+    if (res.statusCode == 200 && body != null) return body;
+
+    final error = body?['error'] is Map<String, dynamic>
+        ? body!['error'] as Map<String, dynamic>
+        : const <String, dynamic>{};
+    final code = error['code'] as String?;
+    final message =
+        error['message'] as String? ??
+        'Tiny Plates answered with HTTP ${res.statusCode}.';
 
     if (res.statusCode == 401) {
-      throw TinyPlatesAuthException('Invalid API key', statusCode: 401);
-    }
-    if (res.statusCode == 402) {
-      final body = jsonDecode(res.body) as Map<String, dynamic>?;
-      throw TinyPlatesQuotaExceededException(
-        body?['error']?['message'] as String? ?? 'Quota exceeded',
-        statusCode: 402,
-        code: body?['error']?['code'] as String?,
-      );
+      throw TinyPlatesAuthException(message, statusCode: 401, code: code);
     }
     if (res.statusCode == 429) {
-      final retryAfter = int.tryParse(res.headers['retry-after'] ?? '');
-      throw TinyPlatesRateLimitException(
-        'Rate limited',
+      final limit = TinyPlatesLimit.fromCode(code);
+      final retryAfter = Duration(
+        seconds: int.tryParse(res.headers['retry-after'] ?? '') ?? 60,
+      );
+      await _usage.block(limit, retryAfter);
+      throw TinyPlatesLimitException(
+        _limitMessage(limit),
+        limit: limit,
+        until: _clock().add(retryAfter),
         statusCode: 429,
-        retryAfter: retryAfter,
+        code: code,
       );
     }
-    if (res.statusCode >= 400) {
-      final body = jsonDecode(res.body) as Map<String, dynamic>?;
-      throw TinyPlatesException(
-        body?['error']?['message'] as String? ?? 'API error: ${res.statusCode}',
-        statusCode: res.statusCode,
-        code: body?['error']?['code'] as String?,
-      );
-    }
-
-    return res;
+    throw TinyPlatesException(message, statusCode: res.statusCode, code: code);
   }
 
-  /// How long a fetched recipe may be served from the cache (two weeks, per
-  /// the Tiny Plates terms).
-  static const cacheLifetime = Duration(days: 14);
-
-  /// The cached recipe under [key], or null if there is none, it has
-  /// expired, or it no longer parses.
-  Future<TinyPlatesRecipe?> _getCachedRecipe(String key) async {
-    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final row = await (_db.select(_db.tinyPlatesCache)
-          ..where((c) => c.key.equals(key) & c.expiresAt.isBiggerThanValue(now)))
-        .getSingleOrNull();
-    if (row == null) return null;
-    try {
-      return TinyPlatesRecipe.fromJson(
-        jsonDecode(row.json) as Map<String, dynamic>,
-      );
-    } on FormatException {
-      return null;
-    }
-  }
-
-  /// Caches [recipe] under [key] for [cacheLifetime].
-  Future<void> _cacheRecipe(String key, TinyPlatesRecipe recipe) async {
-    final now = DateTime.now();
-    await _db.into(_db.tinyPlatesCache).insertOnConflictUpdate(
-          TinyPlatesCacheCompanion.insert(
-            key: key,
-            json: jsonEncode(recipe.toJson()),
-            fetchedAt: Value(now),
-            expiresAt: now.add(cacheLifetime).millisecondsSinceEpoch ~/ 1000,
-          ),
-        );
-  }
-
-  /// Deletes expired cache entries.
-  Future<void> clearExpiredCache() async {
-    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    await (_db.delete(_db.tinyPlatesCache)
-          ..where((c) => c.expiresAt.isSmallerOrEqualValue(now)))
-        .go();
-  }
-
-  /// Number of cached responses.
-  Future<int> getCacheCount() async {
-    final count = _db.tinyPlatesCache.key.count();
-    final row = await (_db.selectOnly(_db.tinyPlatesCache)..addColumns([count]))
-        .getSingle();
-    return row.read(count) ?? 0;
-  }
-
-  void dispose() {
-    _client.close();
-  }
+  static String _limitMessage(TinyPlatesLimit? limit) => limit == null
+      ? 'Tiny Plates is limiting requests. Try again later.'
+      : 'Your Tiny Plates ${limit.label} limit is reached.';
 }

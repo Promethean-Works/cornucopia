@@ -10,15 +10,18 @@ is built and how its data is stored and shared. The same content is published on
 | [Architecture](architecture.md) | understand the layers, state management, routing and where code lives |
 | [Data model](data-model.md) | see the SQLite tables, units, categories and FIFO rules |
 | [Receipt scanning](receipt-scanning.md) | follow a receipt from photo to stock, including the optional on-device model |
+| [Online recipes](online-recipes.md) | set up the optional Tiny Plates search and see what it sends |
 | [Data formats](data-formats.md) | read or produce the finance export, price pack and backup files |
 | [Development](development.md) | build, test, run CI and publish the site |
 
 ## Principles
 
-* **Offline-first.** Everything works without a connection. The only network use is the optional
-  [Open Food Facts](https://world.openfoodfacts.org) barcode lookup (plus the model download, if you enable
-  the optional vision model described in [Receipt scanning](receipt-scanning.md)).
-* **No accounts, no keys, no subscriptions.** Data lives in an SQLite database on the device.
+* **Offline-first.** Everything works without a connection. Network use is limited to the optional
+  [Open Food Facts](https://world.openfoodfacts.org) barcode lookup, the model download if you enable
+  the optional vision model described in [Receipt scanning](receipt-scanning.md), and
+  [online recipes](online-recipes.md) if you add a Tiny Plates key.
+* **No accounts or keys needed, no subscriptions.** Data lives in an SQLite database on the device. Online
+  recipes are the one opt-in feature that needs your own (free) key.
 * **Private.** Receipt photos are deleted after a scan; exports and backups leave the phone only when you
   share them.
 * **Base units everywhere.** Quantities are stored in `g`, `ml` or `pcs` and compared per kg or per litre.

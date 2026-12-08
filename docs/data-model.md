@@ -44,7 +44,7 @@ an alcoholic tag; you can change the category when adding the item.
 | `shopping_list_items` | Active and archived list rows | `item_id`, `needed_qty`, `estimated_price`, `preferred_supermarket_id`, `source`, `recipe_id`, `is_checked`, `archived_at` |
 | `product_cache` | Open Food Facts responses | `barcode`, `json`, `fetched_at` |
 | `receipt_aliases` | Learned receipt text → item | `alias` (unique), `item_id` |
-| `tiny_plates_cache` | Tiny Plates recipe responses, kept 14 days | `key` (`recipe:<id>`, plus `?servings=…&units=…` when asked for), `json`, `fetched_at`, `expires_at` (unix seconds) |
+| `tiny_plates_cache` | Tiny Plates responses as returned ([Online recipes](online-recipes.md)) | `key` (`search:<query>`, kept a day; `recipe:<id>`, plus `?servings=…&units=…` when asked for, kept 14 days), `json`, `fetched_at`, `expires_at` (unix seconds) |
 
 `shopping_list_items.source` is one of `manual`, `low_stock_auto` or `recipe_missing`.
 
