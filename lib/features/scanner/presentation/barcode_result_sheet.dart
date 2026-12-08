@@ -7,6 +7,7 @@ import '../../../core/providers.dart';
 import '../../../core/theme/cornucopia_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/common.dart';
+import '../../pantry/data/pantry_repository.dart';
 import '../../pantry/presentation/item_detail_screen.dart';
 import '../../pantry/presentation/item_form_sheet.dart';
 import '../data/off_models.dart';
@@ -83,7 +84,7 @@ class _Existing extends ConsumerStatefulWidget {
 class _ExistingState extends ConsumerState<_Existing> {
   late ScanAction _action = widget.initialAction;
   int _packs = 1;
-  double? _packSize;
+  ScanPack? _pack;
   bool _saving = false;
 
   Item get item => widget.item;
@@ -93,14 +94,21 @@ class _ExistingState extends ConsumerState<_Existing> {
     super.initState();
     ref
         .read(pantryRepositoryProvider)
-        .scanPackSize(item.id, barcode: widget.barcode)
-        .then((size) {
-          if (mounted) setState(() => _packSize = size);
+        .scanPack(item.id, barcode: widget.barcode)
+        .then((pack) {
+          if (mounted) setState(() => _pack = pack);
         });
   }
 
+  /// What [_packs] packs cost at the last logged price, to the cent; null
+  /// when no price is logged.
+  double? get _addPrice {
+    final price = _pack?.price;
+    return price == null ? null : (price * _packs * 100).round() / 100;
+  }
+
   Future<void> _apply() async {
-    final size = _packSize;
+    final size = _pack?.qty;
     if (size == null || _saving) return;
     setState(() => _saving = true);
     final repo = ref.read(pantryRepositoryProvider);
@@ -109,8 +117,15 @@ class _ExistingState extends ConsumerState<_Existing> {
     final qty = size * _packs;
     final String message;
     if (_action == ScanAction.add) {
-      await repo.addStockBatch(itemId: item.id, qty: qty, pricePaid: 0);
-      message = 'Added ${formatQty(qty, item.baseUnit)} of ${item.name}.';
+      final price = _addPrice;
+      await repo.addStockBatch(
+        itemId: item.id,
+        qty: qty,
+        pricePaid: price ?? 0,
+      );
+      message =
+          'Added ${formatQty(qty, item.baseUnit)} of ${item.name}'
+          '${price == null ? '' : ' at ${formatEur(price)}'}.';
     } else {
       final taken = await repo.consumeItemFifo(item.id, qty);
       message = taken < qty - 1e-9
@@ -134,7 +149,8 @@ class _ExistingState extends ConsumerState<_Existing> {
     final batches =
         ref.watch(itemBatchesProvider(item.id)).value ?? const <StockBatch>[];
     final total = batches.fold<double>(0, (s, b) => s + b.remainingQty);
-    final size = _packSize;
+    final size = _pack?.qty;
+    final addPrice = _addPrice;
     final adding = _action == ScanAction.add;
     final qty = size == null ? null : size * _packs;
     final canApply = size != null && !_saving && (adding || total > 1e-9);
@@ -195,6 +211,14 @@ class _ExistingState extends ConsumerState<_Existing> {
             ),
           ],
         ),
+        if (adding && size != null)
+          Text(
+            addPrice == null
+                ? 'No price logged yet, so it\'s added at €0.'
+                : '${formatEur(addPrice)} at the last logged price.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: CornucopiaColors.mutedInk),
+          ),
         const SizedBox(height: 8),
         SizedBox(
           width: double.infinity,

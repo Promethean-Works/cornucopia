@@ -48,18 +48,19 @@ void main() {
   );
 
   test(
-    'scan pack size prefers the barcode, then any price, then a batch',
+    'scan pack takes size and price from the barcode, then any price, then a batch',
     () async {
       final id = await milk();
-      expect(await pantry.scanPackSize(id, barcode: '560'), 1);
+      expect(await pantry.scanPack(id, barcode: '560'), (qty: 1, price: null));
       await pantry.addStockBatch(itemId: id, qty: 750, pricePaid: 1);
-      expect(await pantry.scanPackSize(id, barcode: '560'), 750);
+      // A batch gives the size, but its price isn't a logged price.
+      expect(await pantry.scanPack(id, barcode: '560'), (qty: 750, price: null));
       final store = (await db.allSupermarkets()).first.id;
       await pantry.logStorePrice(
         itemId: id,
         supermarketId: store,
         packQty: 1000,
-        pricePaid: 1,
+        pricePaid: 1.29,
         baseUnit: BaseUnit.ml,
         barcode: '560',
       );
@@ -67,13 +68,14 @@ void main() {
         itemId: id,
         supermarketId: store,
         packQty: 500,
-        pricePaid: 1,
+        pricePaid: 0.79,
         baseUnit: BaseUnit.ml,
         barcode: '999',
       );
-      expect(await pantry.scanPackSize(id, barcode: '560'), 1000);
-      expect(await pantry.scanPackSize(id, barcode: '999'), 500);
-      expect(await pantry.scanPackSize(id, barcode: 'other'), 500); // newest
+      expect(await pantry.scanPack(id, barcode: '560'), (qty: 1000, price: 1.29));
+      expect(await pantry.scanPack(id, barcode: '999'), (qty: 500, price: 0.79));
+      // newest
+      expect(await pantry.scanPack(id, barcode: 'other'), (qty: 500, price: 0.79));
     },
   );
 

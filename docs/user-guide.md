@@ -51,9 +51,10 @@ The built-in stores are Continente, Pingo Doce, Lidl, Mercadona and Auchan. Pric
 Open the scanner with the scan button on the Pantry tab. It has two modes, **Barcode** and **Receipt**.
 
 * **Barcode.** Scanning looks the product up on Open Food Facts (no key needed). For a known item, choose
-  **Add** or **Remove**, set how many packs with the − and + buttons, and confirm: Add puts a new batch in stock
-  (no price; use **Add stock** on the item to record one), Remove takes from the oldest-expiring batches first.
-  One pack is the size last logged for that barcode, else the item's newest batch, else 1. The scanner keeps your
+  **Add** or **Remove**, set how many packs with the − and + buttons, and confirm: Add puts a new batch in stock at
+  the last logged price for that barcode (else for the item), or €0 if none is logged yet; Remove takes from the
+  oldest-expiring batches first. One pack is the size from that same logged price, else the item's newest batch,
+  else 1. The scanner keeps your
   last choice, so a run of scans counts the same way, like a till. You can also
   **Log price** or **View item** (which closes the scanner and opens the item; Back returns to Pantry); for a new product, **Add to pantry**; for an unknown barcode, **Add manually**. Results are cached in SQLite, so repeat scans work offline.
 * **Receipt.** Use **Start Capture** (camera, with a front/back switch) or **From Gallery**, and **Add Photo** for
