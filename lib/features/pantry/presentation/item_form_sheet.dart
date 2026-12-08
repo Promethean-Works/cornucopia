@@ -327,14 +327,28 @@ class _EditItemSheetState extends ConsumerState<EditItemSheet> {
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.item.name);
   late final _barcode = TextEditingController(text: widget.item.barcode ?? '');
-  late final _productType = TextEditingController(
-    text: widget.item.productTypeId == null ? '' : '',
-  );
+  late final _productType = TextEditingController();
   late String _section = pantrySections.contains(widget.item.pantrySection)
       ? widget.item.pantrySection
       : 'Pantry';
   late FinanceCategory _category = widget.item.financeCategory;
   bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProductType();
+  }
+
+  Future<void> _loadProductType() async {
+    if (widget.item.productTypeId != null) {
+      final repo = ref.read(pantryRepositoryProvider);
+      final pt = await repo.findProductTypeById(widget.item.productTypeId!);
+      if (mounted && pt != null) {
+        _productType.text = pt.name;
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -343,6 +357,7 @@ class _EditItemSheetState extends ConsumerState<EditItemSheet> {
     _productType.dispose();
     super.dispose();
   }
+
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
@@ -355,14 +370,24 @@ class _EditItemSheetState extends ConsumerState<EditItemSheet> {
         return;
       }
       final barcode = _barcode.text.trim();
-      // Note: productTypeId update requires a separate approach
-      // For now, just update the basic fields
+      int? productTypeId = widget.item.productTypeId;
+      final productTypeName = _productType.text.trim();
+      if (productTypeName.isEmpty) {
+        productTypeId = null;
+      } else {
+        productTypeId = await repo.getOrCreateProductType(
+          name: productTypeName,
+          pantrySection: _section,
+          baseUnit: widget.item.baseUnit,
+        );
+      }
       await repo.updateItem(
         widget.item.copyWith(
           name: _name.text.trim(),
           barcode: Value(barcode.isEmpty ? null : barcode),
           pantrySection: _section,
           financeCategory: _category,
+          productTypeId: Value(productTypeId),
         ),
       );
       if (mounted) Navigator.pop(context);

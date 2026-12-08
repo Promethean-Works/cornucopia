@@ -40,6 +40,9 @@ class PantryRepository {
       (_db.select(_db.productTypes)
             ..where((pt) => pt.name.lower().equals(name.trim().toLowerCase())))
           .getSingleOrNull();
+  Future<ProductType?> findProductTypeById(int id) =>
+      (_db.select(_db.productTypes)..where((pt) => pt.id.equals(id))).getSingleOrNull();
+
 
   Future<void> updateProductType(ProductType productType) =>
       _db.update(_db.productTypes).replace(productType);
