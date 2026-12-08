@@ -52,7 +52,9 @@ Open the scanner with the scan button on the Pantry tab. It has two modes, **Bar
 
 * **Barcode.** Scanning looks the product up on Open Food Facts (no key needed). For a known item, choose
   **Add** or **Remove**, set how many packs with the − and + buttons, and confirm: Add puts a new batch in stock at
-  the last logged price for that barcode (else for the item), or €0 if none is logged yet; Remove takes from the
+  the last logged price for that barcode (else for the item) and logs that price again, at the same store and
+  for the scanned barcode, so it shows as the latest price; with no price logged yet it adds at €0 and logs
+  nothing. Remove takes from the
   oldest-expiring batches first. One pack is the size from that same logged price, else the item's newest batch,
   else 1. The scanner keeps your
   last choice, so a run of scans counts the same way, like a till. You can also

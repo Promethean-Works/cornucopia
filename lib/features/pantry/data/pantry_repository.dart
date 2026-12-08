@@ -20,32 +20,36 @@ class PantryRepository {
     required String pantrySection,
     required BaseUnit baseUnit,
   }) async {
-    final existing = await (_db.select(_db.productTypes)
-          ..where((pt) => pt.name.equals(name.trim())))
-        .getSingleOrNull();
+    final existing = await (_db.select(
+      _db.productTypes,
+    )..where((pt) => pt.name.equals(name.trim()))).getSingleOrNull();
     if (existing != null) return existing.id;
-    return _db.into(_db.productTypes).insert(
-      ProductTypesCompanion.insert(
-        name: name.trim(),
-        pantrySection: pantrySection,
-        baseUnit: baseUnit,
-      ),
-    );
+    return _db
+        .into(_db.productTypes)
+        .insert(
+          ProductTypesCompanion.insert(
+            name: name.trim(),
+            pantrySection: pantrySection,
+            baseUnit: baseUnit,
+          ),
+        );
   }
 
-  Future<List<ProductType>> allProductTypes() =>
-      (_db.select(_db.productTypes)..orderBy([(pt) => OrderingTerm.asc(pt.name)])).get();
+  Future<List<ProductType>> allProductTypes() => (_db.select(
+    _db.productTypes,
+  )..orderBy([(pt) => OrderingTerm.asc(pt.name)])).get();
 
-  Stream<List<ProductType>> watchProductTypes() =>
-      (_db.select(_db.productTypes)..orderBy([(pt) => OrderingTerm.asc(pt.name)])).watch();
+  Stream<List<ProductType>> watchProductTypes() => (_db.select(
+    _db.productTypes,
+  )..orderBy([(pt) => OrderingTerm.asc(pt.name)])).watch();
 
   Future<ProductType?> findProductTypeByName(String name) =>
       (_db.select(_db.productTypes)
             ..where((pt) => pt.name.lower().equals(name.trim().toLowerCase())))
           .getSingleOrNull();
-  Future<ProductType?> findProductTypeById(int id) =>
-      (_db.select(_db.productTypes)..where((pt) => pt.id.equals(id))).getSingleOrNull();
-
+  Future<ProductType?> findProductTypeById(int id) => (_db.select(
+    _db.productTypes,
+  )..where((pt) => pt.id.equals(id))).getSingleOrNull();
 
   Future<void> updateProductType(ProductType productType) =>
       _db.update(_db.productTypes).replace(productType);
@@ -73,19 +77,21 @@ class PantryRepository {
         baseUnit: baseUnit,
       );
     }
-    return _db.into(_db.items).insert(
-      ItemsCompanion.insert(
-        name: name.trim(),
-        barcode: Value(barcode),
-        pantrySection: pantrySection,
-        financeCategory: financeCategory,
-        baseUnit: baseUnit,
-        minStockQty: Value(minStockQty),
-        autoRestock: Value(autoRestock),
-        defaultRestockQty: Value(defaultRestockQty),
-        productTypeId: Value(productTypeId),
-      ),
-    );
+    return _db
+        .into(_db.items)
+        .insert(
+          ItemsCompanion.insert(
+            name: name.trim(),
+            barcode: Value(barcode),
+            pantrySection: pantrySection,
+            financeCategory: financeCategory,
+            baseUnit: baseUnit,
+            minStockQty: Value(minStockQty),
+            autoRestock: Value(autoRestock),
+            defaultRestockQty: Value(defaultRestockQty),
+            productTypeId: Value(productTypeId),
+          ),
+        );
   }
 
   // ---- Streams -------------------------------------------------------------
@@ -122,8 +128,8 @@ class PantryRepository {
       });
 
   /// Aggregated pantry view grouped by product type.
-  Stream<List<ProductTypeEntry>> watchPantryByProductType() =>
-      _db.watchComputed({_db.items, _db.stockBatches, _db.productTypes}, () async {
+  Stream<List<ProductTypeEntry>> watchPantryByProductType() => _db
+      .watchComputed({_db.items, _db.stockBatches, _db.productTypes}, () async {
         final items = await (_db.select(
           _db.items,
         )..orderBy([(i) => OrderingTerm.asc(i.name)])).get();
@@ -175,43 +181,49 @@ class PantryRepository {
           final ptId = entry.key;
           final itemEntries = entry.value;
           final pt = productTypeMap[ptId]!;
-          final totalQty = itemEntries.fold<double>(0, (s, e) => s + e.totalQty);
-          final expiries = itemEntries
-              .map((e) => e.nextExpiry)
-              .whereType<DateTime>()
-              .toList()
-            ..sort();
-          result.add(ProductTypeEntry(
-            productType: pt,
-            totalQty: totalQty,
-            nextExpiry: expiries.isEmpty ? null : expiries.first,
-            items: itemEntries,
-            now: now,
-          ));
+          final totalQty = itemEntries.fold<double>(
+            0,
+            (s, e) => s + e.totalQty,
+          );
+          final expiries =
+              itemEntries
+                  .map((e) => e.nextExpiry)
+                  .whereType<DateTime>()
+                  .toList()
+                ..sort();
+          result.add(
+            ProductTypeEntry(
+              productType: pt,
+              totalQty: totalQty,
+              nextExpiry: expiries.isEmpty ? null : expiries.first,
+              items: itemEntries,
+              now: now,
+            ),
+          );
         }
 
         // Add ungrouped items as "Other" pseudo-type
         if (ungrouped.isNotEmpty) {
           final totalQty = ungrouped.fold<double>(0, (s, e) => s + e.totalQty);
-          final expiries = ungrouped
-              .map((e) => e.nextExpiry)
-              .whereType<DateTime>()
-              .toList()
-            ..sort();
+          final expiries =
+              ungrouped.map((e) => e.nextExpiry).whereType<DateTime>().toList()
+                ..sort();
           // Create a synthetic product type for ungrouped items
-          result.add(ProductTypeEntry(
-            productType: ProductType(
-              id: -1,
-              name: 'Other',
-              pantrySection: 'Pantry',
-              baseUnit: BaseUnit.pcs,
-              createdAt: DateTime.now(),
+          result.add(
+            ProductTypeEntry(
+              productType: ProductType(
+                id: -1,
+                name: 'Other',
+                pantrySection: 'Pantry',
+                baseUnit: BaseUnit.pcs,
+                createdAt: DateTime.now(),
+              ),
+              totalQty: totalQty,
+              nextExpiry: expiries.isEmpty ? null : expiries.first,
+              items: ungrouped,
+              now: now,
             ),
-            totalQty: totalQty,
-            nextExpiry: expiries.isEmpty ? null : expiries.first,
-            items: ungrouped,
-            now: now,
-          ));
+          );
         }
 
         // Sort by name
@@ -279,19 +291,7 @@ class PantryRepository {
   /// (else for any of the item's barcodes); with no logged price, the size is
   /// that of the newest stock batch, else 1, and the price is unknown.
   Future<ScanPack> scanPack(int itemId, {String? barcode}) async {
-    final observations =
-        await (_db.select(_db.priceObservations)
-              ..where(
-                (o) => o.itemId.equals(itemId) & o.packQty.isBiggerThanValue(0),
-              )
-              ..orderBy([
-                (o) => OrderingTerm.desc(o.observedAt),
-                (o) => OrderingTerm.desc(o.id),
-              ]))
-            .get();
-    final observed =
-        observations.where((o) => o.barcode == barcode).firstOrNull ??
-        observations.firstOrNull;
+    final observed = await _lastObservation(itemId, barcode);
     if (observed != null) {
       return (qty: observed.packQty, price: observed.pricePaid);
     }
@@ -308,6 +308,26 @@ class PantryRepository {
               ..limit(1))
             .getSingleOrNull();
     return (qty: newest?.initialQty ?? 1, price: null);
+  }
+
+  /// The price last logged for [barcode] of [itemId], else for any of its
+  /// barcodes.
+  Future<PriceObservation?> _lastObservation(
+    int itemId,
+    String? barcode,
+  ) async {
+    final observations =
+        await (_db.select(_db.priceObservations)
+              ..where(
+                (o) => o.itemId.equals(itemId) & o.packQty.isBiggerThanValue(0),
+              )
+              ..orderBy([
+                (o) => OrderingTerm.desc(o.observedAt),
+                (o) => OrderingTerm.desc(o.id),
+              ]))
+            .get();
+    return observations.where((o) => o.barcode == barcode).firstOrNull ??
+        observations.firstOrNull;
   }
 
   // ---- Commands ------------------------------------------------------------
@@ -362,6 +382,37 @@ class PantryRepository {
         );
     await _db.pruneAutoRestock(itemId);
     return id;
+  });
+
+  /// Adds [packs] scanned packs of [itemId] as one stock batch, priced from
+  /// [scanPack] to the cent, and logs that pack price again, at the same
+  /// store, as a new observation for [barcode]: the purchase becomes the
+  /// latest price. With no logged price the batch costs €0 and no price is
+  /// logged. Returns the quantity added and its price.
+  Future<ScanPack> addScannedPacks(
+    int itemId, {
+    required int packs,
+    String? barcode,
+  }) => _db.transaction(() async {
+    final observed = await _lastObservation(itemId, barcode);
+    final pack = await scanPack(itemId, barcode: barcode);
+    final qty = pack.qty * packs;
+    final price = pack.price == null
+        ? null
+        : (pack.price! * packs * 100).round() / 100;
+    await addStockBatch(itemId: itemId, qty: qty, pricePaid: price ?? 0);
+    if (observed != null) {
+      await _db.recordPriceObservation(
+        itemId: itemId,
+        supermarketId: observed.supermarketId,
+        packQty: observed.packQty,
+        baseUnit: observed.baseUnit,
+        pricePaid: observed.pricePaid,
+        isPromo: observed.isPromo,
+        barcode: barcode ?? observed.barcode,
+      );
+    }
+    return (qty: qty, price: price);
   });
 
   Future<void> logStorePrice({

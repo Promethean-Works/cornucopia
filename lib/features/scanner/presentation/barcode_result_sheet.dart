@@ -117,15 +117,14 @@ class _ExistingState extends ConsumerState<_Existing> {
     final qty = size * _packs;
     final String message;
     if (_action == ScanAction.add) {
-      final price = _addPrice;
-      await repo.addStockBatch(
-        itemId: item.id,
-        qty: qty,
-        pricePaid: price ?? 0,
+      final added = await repo.addScannedPacks(
+        item.id,
+        packs: _packs,
+        barcode: widget.barcode,
       );
       message =
-          'Added ${formatQty(qty, item.baseUnit)} of ${item.name}'
-          '${price == null ? '' : ' at ${formatEur(price)}'}.';
+          'Added ${formatQty(added.qty, item.baseUnit)} of ${item.name}'
+          '${added.price == null ? '' : ' at ${formatEur(added.price!)}'}.';
     } else {
       final taken = await repo.consumeItemFifo(item.id, qty);
       message = taken < qty - 1e-9
