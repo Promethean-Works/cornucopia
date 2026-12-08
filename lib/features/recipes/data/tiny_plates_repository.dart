@@ -26,8 +26,7 @@ class ImportedRecipe {
   final List<NewIngredient> newIngredients;
   final List<UnmatchedIngredient> unmatchedIngredients;
 
-  int get totalIngredients =>
-      matchedIngredients.length + newIngredients.length + unmatchedIngredients.length;
+  int get totalIngredients => matchedIngredients.length + newIngredients.length + unmatchedIngredients.length;
   int get matchedCount => matchedIngredients.length;
 }
 
@@ -50,15 +49,15 @@ class NewIngredient {
     required this.tinyPlatesIngredient,
     required this.suggestedItemName,
     required this.suggestedBaseUnit,
-    required this.suggestedPantrySection,
-    required this.suggestedFinanceCategory,
+    required this.suggestedProductType,
+    this.suggestedPantrySection = 'Other',
   });
 
   final TinyPlatesIngredient tinyPlatesIngredient;
   final String suggestedItemName;
   final BaseUnit suggestedBaseUnit;
+  final String suggestedProductType;
   final String suggestedPantrySection;
-  final FinanceCategory suggestedFinanceCategory;
 }
 
 /// An ingredient that couldn't be matched or created.
@@ -100,11 +99,7 @@ class TinyPlatesRepository {
       if (recipe == null) continue;
 
       final match = await _computePantryMatch(recipe, itemMap);
-      matches.add(TinyPlatesRecipeMatch(
-        summary: summary,
-        match: match,
-        fullRecipe: recipe,
-      ));
+      matches.add(TinyPlatesRecipeMatch(summary: summary, match: match, fullRecipe: recipe));
     }
 
     // Sort by match percentage desc
@@ -113,8 +108,7 @@ class TinyPlatesRepository {
   }
 
   /// Compute pantry match for a Tiny Plates recipe.
-  Future<RecipeMatch> _computePantryMatch(
-      TinyPlatesRecipe recipe, Map<int, Item> itemMap) async {
+  Future<RecipeMatch> _computePantryMatch(TinyPlatesRecipe recipe, Map<int, Item> itemMap) async {
     final lines = <IngredientLine>[];
     var usesExpiring = false;
     var cost = 0.0;
@@ -141,24 +135,12 @@ class TinyPlatesRepository {
       // Try to match to existing item
       final match = _matchIngredientToItem(ing, itemMap);
       final item = match?.item;
-      final confidence = match?.confidence ?? 0.0;
 
       if (item == null) {
         // No match - create a placeholder ingredient line
         lines.add(
           IngredientLine(
-            item: Item(
-              id: -1,
-              name: ing.name,
-              barcode: null,
-              pantrySection: 'Other',
-              financeCategory: FinanceCategory.groceriesFood,
-              baseUnit: BaseUnit.g,
-              minStockQty: 0,
-              autoRestock: false,
-              defaultRestockQty: 1,
-              createdAt: DateTime.now(),
-            ),
+            item: _placeholderItem(ing),
             requiredQty: _extractQuantity(ing),
             availableQty: 0,
             soonestExpiryDays: null,
@@ -203,10 +185,7 @@ class TinyPlatesRepository {
         prepMinutes: ((recipe.prepTimeSeconds ?? 0) / 60).round(),
         servings: recipe.servings ?? 4,
         instructionsJson: jsonEncode(recipe.instructions.map((i) => i.text).toList()),
-        imagePath: Value(recipe.media.firstWhere(
-          (m) => m.role == 'hero',
-          orElse: () => recipe.media.firstOrNull,
-        )?.url),
+        imagePath: _heroImageUrl(recipe),
         createdAt: DateTime.now(),
       ),
       ingredients: lines,
@@ -218,8 +197,7 @@ class TinyPlatesRepository {
   }
 
   /// Match a Tiny Plates ingredient to an existing pantry item using fuzzy matching.
-  MatchedIngredient? _matchIngredientToItem(
-      TinyPlatesIngredient ing, Map<int, Item> itemMap) {
+  MatchedIngredient? _matchIngredientToItem(TinyPlatesIngredient ing, Map<int, Item> itemMap) {
     if (itemMap.isEmpty) return null;
 
     // Use ingredientId if available for exact matching
@@ -297,25 +275,16 @@ class TinyPlatesRepository {
               tinyPlatesIngredient: ing,
               suggestedItemName: suggested.$1,
               suggestedBaseUnit: suggested.$2,
-              suggestedPantrySection: suggested.$3,
-              suggestedFinanceCategory: suggested.$4,
+              suggestedProductType: suggested.$3,
+              suggestedPantrySection: suggested.$4,
             ),
           );
 
           // Create the item
           final itemId = await _createItemFromSuggestion(suggested);
-          itemMap[itemId] = Item(
-            id: itemId,
-            name: suggested.$1,
-            barcode: null,
-            pantrySection: suggested.$3,
-            financeCategory: suggested.$4,
-            baseUnit: suggested.$2,
-            minStockQty: 0,
-            autoRestock: false,
-            defaultRestockQty: 1,
-            createdAt: DateTime.now(),
-          );
+          itemMap[itemId] = await (_db.select(_db.items)
+                ..where((i) => i.id.equals(itemId)))
+              .getSingle();
 
           ingredientCompanions.add(
             RecipeIngredientsCompanion.insert(
@@ -334,10 +303,7 @@ class TinyPlatesRepository {
           prepMinutes: ((recipe.prepTimeSeconds ?? 0) / 60).round(),
           servings: recipe.servings ?? 4,
           instructionsJson: jsonEncode(recipe.instructions.map((i) => i.text).toList()),
-          imagePath: Value(recipe.media.firstWhere(
-            (m) => m.role == 'hero',
-            orElse: () => recipe.media.firstOrNull,
-          )?.url),
+          imagePath: Value(_heroImageUrl(recipe)),
         ),
       );
 
@@ -362,9 +328,31 @@ class TinyPlatesRepository {
     });
   }
 
+  /// The recipe's hero image, else its first image, else null.
+  String? _heroImageUrl(TinyPlatesRecipe recipe) =>
+      (recipe.media.where((m) => m.role == 'hero').firstOrNull ??
+              recipe.media.firstOrNull)
+          ?.url;
+
+  /// A stand-in, never saved, for an ingredient with no pantry match, so it
+  /// can be shown as missing in the match result.
+  Item _placeholderItem(TinyPlatesIngredient ing) {
+    final (name, baseUnit, _, pantrySection) = _suggestItemDetails(ing);
+    return Item(
+      id: -1,
+      name: name,
+      pantrySection: pantrySection,
+      financeCategory: FinanceCategory.groceriesFood,
+      baseUnit: baseUnit,
+      minStockQty: 0,
+      autoRestock: false,
+      defaultRestockQty: 1,
+      createdAt: DateTime.now(),
+    );
+  }
+
   /// Suggest item details from a Tiny Plates ingredient.
-  (String, BaseUnit, String, FinanceCategory) _suggestItemDetails(
-      TinyPlatesIngredient ing) {
+  (String, BaseUnit, String, String) _suggestItemDetails(TinyPlatesIngredient ing) {
     // Determine base unit from quantity unit
     BaseUnit baseUnit = BaseUnit.g;
     if (ing.quantity?.unit != null) {
@@ -379,9 +367,9 @@ class TinyPlatesRepository {
 
     // Determine pantry section from ingredient name/category
     String pantrySection = _guessPantrySection(ing.name);
-    FinanceCategory financeCategory = _guessFinanceCategory(ing.name);
+    String productType = _guessProductType(ing.name);
 
-    return (ing.name, baseUnit, pantrySection, financeCategory);
+    return (ing.name, baseUnit, productType, pantrySection);
   }
 
   String _guessPantrySection(String name) {
@@ -419,49 +407,21 @@ class TinyPlatesRepository {
     return 'Other';
   }
 
-  FinanceCategory _guessFinanceCategory(String name) {
-    final lower = name.toLowerCase();
-    if (lower.contains('meat') || lower.contains('chicken') || lower.contains('beef') ||
-        lower.contains('pork') || lower.contains('fish') || lower.contains('seafood')) {
-      return FinanceCategory.groceriesFood;
-    }
-    if (lower.contains('vegetable') || lower.contains('fruit') ||
-        lower.contains('carrot') || lower.contains('onion') || lower.contains('pepper') ||
-        lower.contains('tomato') || lower.contains('lettuce') || lower.contains('spinach') ||
-        lower.contains('broccoli') || lower.contains('potato') || lower.contains('apple') ||
-        lower.contains('banana') || lower.contains('lemon') || lower.contains('lime') ||
-        lower.contains('orange')) {
-      return FinanceCategory.groceriesFood;
-    }
-    if (lower.contains('milk') || lower.contains('cheese') || lower.contains('butter') ||
-        lower.contains('yogurt') || lower.contains('cream') || lower.contains('dairy')) {
-      return FinanceCategory.groceriesFood;
-    }
-    if (lower.contains('flour') || lower.contains('sugar') || lower.contains('salt') ||
-        lower.contains('pepper') || lower.contains('spice') || lower.contains('herb') ||
-        lower.contains('oil') || lower.contains('vinegar') || lower.contains('sauce') ||
-        lower.contains('rice') || lower.contains('pasta') || lower.contains('noodle') ||
-        lower.contains('grain') || lower.contains('quinoa') || lower.contains('cereal') ||
-        lower.contains('bean') || lower.contains('lentil') || lower.contains('chickpea') ||
-        lower.contains('legume')) {
-      return FinanceCategory.groceriesFood;
-    }
-    return FinanceCategory.groceriesFood;
+  String _guessProductType(String name) {
+    // Use the ingredient name as product type base
+    return name.split(' ').take(2).join(' ');
   }
 
   /// Create a new pantry item from suggestion.
-  Future<int> _createItemFromSuggestion(
-      (String, BaseUnit, String, FinanceCategory) suggestion) async {
-    final (name, baseUnit, pantrySection, financeCategory) = suggestion;
+  Future<int> _createItemFromSuggestion((String, BaseUnit, String, String) suggestion) async {
+    final (name, baseUnit, productTypeName, pantrySection) = suggestion;
 
-    // Create item
-    return await _db.into(_db.items).insert(
-      ItemsCompanion.insert(
-        name: name,
-        pantrySection: pantrySection,
-        financeCategory: financeCategory,
-        baseUnit: baseUnit,
-      ),
+    return _pantry.addItemWithProductType(
+      name: name,
+      pantrySection: pantrySection,
+      financeCategory: FinanceCategory.groceriesFood,
+      baseUnit: baseUnit,
+      productTypeName: productTypeName,
     );
   }
 
