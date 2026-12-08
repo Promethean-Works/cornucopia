@@ -7,6 +7,7 @@ import '../../../core/theme/cornucopia_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/common.dart';
 import '../domain/recipe_models.dart';
+import 'online_recipes_tab.dart';
 import 'recipe_widgets.dart';
 
 enum RecipeFilter { all, cookable, expiring }
@@ -21,6 +22,7 @@ class RecipesScreen extends ConsumerStatefulWidget {
 class _RecipesScreenState extends ConsumerState<RecipesScreen> {
   RecipeFilter _filter = RecipeFilter.all;
   bool _searching = false;
+  bool _online = false;
   String _query = '';
 
   @override
@@ -30,41 +32,68 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
       title: 'Smart Recipes',
       subtitle: const Text('Based on your current pantry'),
       actions: [
-        HeaderIconButton(
-          icon: _searching ? Icons.close : Icons.search,
-          tooltip: 'Search',
-          onPressed: () => setState(() {
-            _searching = !_searching;
-            _query = '';
-          }),
-        ),
-        PopupMenuButton<RecipeFilter>(
-          icon: const Icon(Icons.filter_list, color: CornucopiaColors.canvas),
-          tooltip: 'Filter',
-          initialValue: _filter,
-          onSelected: (f) => setState(() => _filter = f),
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: RecipeFilter.all, child: Text('All recipes')),
-            PopupMenuItem(
-              value: RecipeFilter.cookable,
-              child: Text('Cookable now (100%)'),
-            ),
-            PopupMenuItem(
-              value: RecipeFilter.expiring,
-              child: Text('Uses expiring items'),
-            ),
-          ],
-        ),
+        if (!_online) ...[
+          HeaderIconButton(
+            icon: _searching ? Icons.close : Icons.search,
+            tooltip: 'Search',
+            onPressed: () => setState(() {
+              _searching = !_searching;
+              _query = '';
+            }),
+          ),
+          PopupMenuButton<RecipeFilter>(
+            icon: const Icon(Icons.filter_list, color: CornucopiaColors.canvas),
+            tooltip: 'Filter',
+            initialValue: _filter,
+            onSelected: (f) => setState(() => _filter = f),
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: RecipeFilter.all,
+                child: Text('All recipes'),
+              ),
+              PopupMenuItem(
+                value: RecipeFilter.cookable,
+                child: Text('Cookable now (100%)'),
+              ),
+              PopupMenuItem(
+                value: RecipeFilter.expiring,
+                child: Text('Uses expiring items'),
+              ),
+            ],
+          ),
+        ],
       ],
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'fab_recipes',
-        onPressed: () => context.push('/recipes/new'),
-        icon: const Icon(Icons.add),
-        label: const Text('New recipe'),
-      ),
+      floatingActionButton: _online
+          ? null
+          : FloatingActionButton.extended(
+              heroTag: 'fab_recipes',
+              onPressed: () => context.push('/recipes/new'),
+              icon: const Icon(Icons.add),
+              label: const Text('New recipe'),
+            ),
       child: Column(
         children: [
-          if (_searching)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(
+                  value: false,
+                  icon: Icon(Icons.menu_book_outlined),
+                  label: Text('My recipes'),
+                ),
+                ButtonSegment(
+                  value: true,
+                  icon: Icon(Icons.travel_explore),
+                  label: Text('Online'),
+                ),
+              ],
+              selected: {_online},
+              onSelectionChanged: (s) => setState(() => _online = s.first),
+            ),
+          ),
+          if (_online) const Expanded(child: OnlineRecipesTab()),
+          if (!_online && _searching)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
               child: TextField(
@@ -77,41 +106,44 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                     setState(() => _query = v.trim().toLowerCase()),
               ),
             ),
-          Expanded(
-            child: recipes.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) =>
-                  Center(child: Text('Could not load recipes: $e')),
-              data: (all) {
-                final visible = all.where((m) {
-                  if (_query.isNotEmpty &&
-                      !m.recipe.title.toLowerCase().contains(_query)) {
-                    return false;
+          if (!_online)
+            Expanded(
+              child: recipes.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (e, _) =>
+                    Center(child: Text('Could not load recipes: $e')),
+                data: (all) {
+                  final visible = all.where((m) {
+                    if (_query.isNotEmpty &&
+                        !m.recipe.title.toLowerCase().contains(_query)) {
+                      return false;
+                    }
+                    return switch (_filter) {
+                      RecipeFilter.all => true,
+                      RecipeFilter.cookable => m.matchPercentage == 100,
+                      RecipeFilter.expiring => m.usesExpiringSoon,
+                    };
+                  }).toList();
+                  if (visible.isEmpty) {
+                    return EmptyState(
+                      icon: Icons.menu_book_outlined,
+                      title: all.isEmpty
+                          ? 'No recipes yet'
+                          : 'No recipes match',
+                      message: all.isEmpty
+                          ? 'Create a recipe from your pantry items, or load sample data from Settings.'
+                          : null,
+                    );
                   }
-                  return switch (_filter) {
-                    RecipeFilter.all => true,
-                    RecipeFilter.cookable => m.matchPercentage == 100,
-                    RecipeFilter.expiring => m.usesExpiringSoon,
-                  };
-                }).toList();
-                if (visible.isEmpty) {
-                  return EmptyState(
-                    icon: Icons.menu_book_outlined,
-                    title: all.isEmpty ? 'No recipes yet' : 'No recipes match',
-                    message: all.isEmpty
-                        ? 'Create a recipe from your pantry items, or load sample data from Settings.'
-                        : null,
+                  return ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                    itemCount: visible.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 16),
+                    itemBuilder: (_, i) => _RecipeCard(match: visible[i]),
                   );
-                }
-                return ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-                  itemCount: visible.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 16),
-                  itemBuilder: (_, i) => _RecipeCard(match: visible[i]),
-                );
-              },
+                },
+              ),
             ),
-          ),
         ],
       ),
     );

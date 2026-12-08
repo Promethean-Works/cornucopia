@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../features/ledger/data/finance_export_service.dart';
@@ -7,6 +8,9 @@ import '../features/ledger/data/ledger_repository.dart';
 import '../features/pantry/data/pantry_repository.dart';
 import '../features/pantry/domain/pantry_models.dart';
 import '../features/recipes/data/recipe_repository.dart';
+import '../features/recipes/data/tiny_plates_repository.dart';
+import '../features/recipes/data/tiny_plates_service.dart';
+import '../features/recipes/data/tiny_plates_usage.dart';
 import '../features/recipes/domain/recipe_models.dart';
 import '../features/scanner/data/multi_open_food_facts_service.dart';
 import '../features/scanner/data/open_food_facts_config.dart';
@@ -85,6 +89,60 @@ final openFoodFactsServiceProvider = Provider((ref) {
     ref.watch(databaseProvider),
     config.value ?? OpenFoodFactsConfig.defaultConfig,
     client: client,
+  );
+});
+
+// ---- Tiny Plates (optional online recipes; off until the user adds a key) ----
+
+final tinyPlatesKeyStoreProvider = Provider(
+  (ref) => const TinyPlatesKeyStore(FlutterSecureStorage()),
+);
+
+/// The saved Tiny Plates API key, or null when online recipes are off.
+class TinyPlatesApiKey extends AsyncNotifier<String?> {
+  @override
+  Future<String?> build() => ref.watch(tinyPlatesKeyStoreProvider).read();
+
+  Future<void> save(String apiKey) async {
+    await ref.read(tinyPlatesKeyStoreProvider).write(apiKey);
+    state = AsyncData(apiKey.trim());
+  }
+
+  Future<void> clear() async {
+    await ref.read(tinyPlatesKeyStoreProvider).delete();
+    state = const AsyncData(null);
+  }
+}
+
+final tinyPlatesApiKeyProvider =
+    AsyncNotifierProvider<TinyPlatesApiKey, String?>(TinyPlatesApiKey.new);
+
+final tinyPlatesUsageProvider = FutureProvider<TinyPlatesUsage>(
+  (ref) async => TinyPlatesUsage(await SharedPreferences.getInstance()),
+);
+
+/// Null until a key is saved, so nothing is sent without one.
+final tinyPlatesServiceProvider = Provider<TinyPlatesService?>((ref) {
+  final apiKey = ref.watch(tinyPlatesApiKeyProvider).value;
+  final usage = ref.watch(tinyPlatesUsageProvider).value;
+  if (apiKey == null || usage == null) return null;
+  final service = TinyPlatesService(
+    ref.watch(databaseProvider),
+    apiKey,
+    usage,
+  );
+  ref.onDispose(service.dispose);
+  return service;
+});
+
+final tinyPlatesRepositoryProvider = Provider<TinyPlatesRepository?>((ref) {
+  final service = ref.watch(tinyPlatesServiceProvider);
+  if (service == null) return null;
+  return TinyPlatesRepository(
+    ref.watch(databaseProvider),
+    ref.watch(pantryRepositoryProvider),
+    ref.watch(recipeRepositoryProvider),
+    service,
   );
 });
 

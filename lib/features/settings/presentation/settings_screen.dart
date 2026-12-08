@@ -8,6 +8,7 @@ import '../../../core/theme/cornucopia_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../../scanner/data/open_food_facts_config.dart';
 import '../data/backup_service.dart';
+import 'tiny_plates_settings.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -113,12 +114,15 @@ class SettingsScreen extends ConsumerWidget {
               );
             },
           ),
+          const _Header('Online recipes'),
+          const TinyPlatesSettingsSection(),
           const _Header('About'),
           ListTile(
             leading: const Icon(Icons.gavel_outlined),
             title: const Text('Cornucopia · Apache-2.0'),
             subtitle: const Text(
-              'Free software. Offline-first, no accounts, no cloud.\nOpen source licenses',
+              'Free software. Offline-first, no accounts. Online recipes are '
+              'optional and off until you add a key.\nOpen source licenses',
             ),
             isThreeLine: true,
             onTap: () => showLicensePage(

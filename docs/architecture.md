@@ -72,6 +72,7 @@ Rules are kept free of Flutter so they can be tested directly:
 | Service | Use | Network |
 | --- | --- | --- |
 | Open Food Facts | barcode product lookup, cached in `product_cache` | optional |
+| Tiny Plates | online recipe search and import, cached in `tiny_plates_cache`; needs the user's API key ([Online recipes](online-recipes.md)) | optional, off by default |
 | Google ML Kit | on-device text recognition and barcode scanning | none |
 | LiteRT-LM (Gemma) | optional on-device vision receipt reader | one-time model download |
 

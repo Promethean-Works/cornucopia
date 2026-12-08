@@ -27,6 +27,8 @@ within three days, then to the shortest prep time. Each recipe also shows an est
   consumed as far as stock allows.
 * **Add missing to list** queues every ingredient you are short of, using the shortfall as the quantity.
 * **Recipe editor** (the **+** button) creates your own recipes with ingredients, prep time, servings and steps.
+* **Online** searches Tiny Plates for recipes, shows each one's pantry match and imports one as your own.
+  It is off until you add a free API key in Settings; see [Online recipes](online-recipes.md).
 
 ## Shop
 
@@ -73,6 +75,7 @@ The Ledger tab shows a monthly donut chart of spending by finance category, a **
 | Export database backup | Shares a full SQLite copy of your data |
 | Restore from backup | **Replaces all current data** with a backup file |
 | Load sample data | Adds demo items, prices and recipes without touching existing items |
+| Online recipes | Adds or removes your Tiny Plates API key, tests it, and shows today's requests from this device |
 
 File formats are described in [Data formats](data-formats.md).
 
