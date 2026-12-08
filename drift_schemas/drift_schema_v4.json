@@ -143,7 +143,7 @@
             "moor_type": "dateTime",
             "nullable": false,
             "customConstraints": null,
-            "default_dart": "const CustomExpression('CAST(strftime(\\'%s\\', \\'now\\') AS INTEGER)')",
+            "default_dart": "const CustomExpression('CAST(strftime(\\'%s\\', CURRENT_TIMESTAMP) AS INTEGER)')",
             "default_client_dart": null,
             "dsl_features": []
           }
@@ -1321,7 +1321,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"product_types\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"name\" TEXT NOT NULL UNIQUE, \"pantry_section\" TEXT NOT NULL, \"base_unit\" TEXT NOT NULL, \"created_at\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', 'now') AS INTEGER)));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"product_types\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"name\" TEXT NOT NULL UNIQUE, \"pantry_section\" TEXT NOT NULL, \"base_unit\" TEXT NOT NULL, \"created_at\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)));"
         }
       ]
     },

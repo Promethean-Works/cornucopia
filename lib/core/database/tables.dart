@@ -111,7 +111,7 @@ class ProductTypes extends Table {
   TextColumn get name => text().unique()();
   TextColumn get pantrySection => text()();
   TextColumn get baseUnit => text().map(const BaseUnitConverter())();
-  DateTimeColumn get createdAt => dateTime().withDefault(const CustomExpression("CAST(strftime('%s', 'now') AS INTEGER)"))();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
 /// Immutable financial receipt ledger.

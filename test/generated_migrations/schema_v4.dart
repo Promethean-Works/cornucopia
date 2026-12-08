@@ -109,10 +109,9 @@ class ProductTypes extends Table with TableInfo {
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: false,
-    $customConstraints:
-        'NOT NULL DEFAULT (CAST(strftime(\'%s\', \'now\') AS INTEGER))',
+    $customConstraints: 'NOT NULL DEFAULT (CAST(strftime(\'%s\', CURRENT_TIMESTAMP) AS INTEGER))',
     defaultValue: const CustomExpression(
-      'CAST(strftime(\'%s\', \'now\') AS INTEGER)',
+      'CAST(strftime(\'%s\', CURRENT_TIMESTAMP) AS INTEGER)',
     ),
   );
   @override
@@ -986,8 +985,8 @@ class ReceiptAliases extends Table with TableInfo {
   bool get dontWriteConstraints => true;
 }
 
-class DatabaseAtV5 extends GeneratedDatabase {
-  DatabaseAtV5(QueryExecutor e) : super(e);
+class DatabaseAtV4 extends GeneratedDatabase {
+  DatabaseAtV4(QueryExecutor e) : super(e);
   late final Supermarkets supermarkets = Supermarkets(this);
   late final ProductTypes productTypes = ProductTypes(this);
   late final Items items = Items(this);
@@ -1106,5 +1105,5 @@ class DatabaseAtV5 extends GeneratedDatabase {
     ),
   ]);
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 4;
 }

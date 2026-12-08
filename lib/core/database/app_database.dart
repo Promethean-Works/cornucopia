@@ -43,7 +43,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 4;
 
   static const _seedSupermarkets = <(String, String, String)>[
     ('continente', 'Continente', '#E30613'),
@@ -75,42 +75,11 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(
                 shoppingListItems, shoppingListItems.archivedAt);
           }
-          // v4: Add ProductTypes table and productTypeId column to Items.
+          // v4: product types, and items.product_type_id pointing at them.
           if (from < 4) {
+            await m.createTable(productTypes);
             await m.addColumn(items, items.productTypeId);
-            // ProductTypes table will be created by createAll() on fresh installs.
-            // For existing DBs, we need to create it manually.
-            await customStatement('''
-              CREATE TABLE IF NOT EXISTS product_types (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL UNIQUE,
-                pantry_section TEXT NOT NULL,
-                base_unit TEXT NOT NULL,
-                created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now'))
-              )
-            ''');
-          }
-          // v5: Fix product_types created_at DEFAULT (was missing in v4 migration).
-          if (from < 5) {
-            // Recreate product_types table with proper DEFAULT for created_at.
-            // SQLite doesn't support ALTER COLUMN to add DEFAULT, so we recreate.
-            await customStatement('''
-              CREATE TABLE product_types_new (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL UNIQUE,
-                pantry_section TEXT NOT NULL,
-                base_unit TEXT NOT NULL,
-                created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now'))
-              )
-            ''');
-            await customStatement('''
-              INSERT INTO product_types_new (id, name, pantry_section, base_unit, created_at)
-              SELECT id, name, pantry_section, base_unit,
-                     COALESCE(created_at, strftime('%s', 'now'))
-              FROM product_types
-            ''');
-            await customStatement('DROP TABLE product_types');
-            await customStatement('ALTER TABLE product_types_new RENAME TO product_types');
+            await m.create(idxItemsProductType);
           }
         },
         beforeOpen: (details) async {

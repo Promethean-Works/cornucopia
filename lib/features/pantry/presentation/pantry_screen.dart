@@ -269,7 +269,7 @@ class ProductTypeCard extends StatelessWidget {
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),
                         const SizedBox(width: 8),
-                        Text('· ${itemCount} item${itemCount == 1 ? "" : "s"}',
+                        Text('· $itemCount item${itemCount == 1 ? "" : "s"}',
                             style: Theme.of(context).textTheme.bodySmall),
                         const SizedBox(width: 8),
                         Text('· ${pt.pantrySection}',

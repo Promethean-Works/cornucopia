@@ -34,7 +34,8 @@ an alcoholic tag; you can change the category when adding the item.
 | Table | Purpose | Key columns |
 | --- | --- | --- |
 | `supermarkets` | Known stores (seeded) | `slug`, `display_name`, `logo_color` |
-| `items` | What you track | `name` (unique), `barcode`, `pantry_section`, `finance_category`, `base_unit`, `min_stock_qty`, `auto_restock`, `default_restock_qty` |
+| `items` | What you track | `name` (unique), `barcode`, `pantry_section`, `finance_category`, `base_unit`, `min_stock_qty`, `auto_restock`, `default_restock_qty`, `product_type_id` |
+| `product_types` | Groups items that are the same product (brands of rice, say) so the pantry can sum them | `name` (unique), `pantry_section`, `base_unit` |
 | `purchase_logs` | One row per purchase | `store_name`, `total_amount`, `currency` (default `EUR`), `purchased_at`, `finance_exported` |
 | `stock_batches` | FIFO stock | `item_id`, `purchase_log_id`, `initial_qty`, `remaining_qty`, `price_paid`, `expires_at` |
 | `price_observations` | Prices seen per store | `item_id`, `supermarket_id`, `pack_qty`, `base_unit`, `price_paid`, `unit_price`, `is_promo`, `observed_at` |
@@ -70,10 +71,11 @@ receipts match that item first.
 
 ## Migrations
 
-The schema version is declared in `AppDatabase`. Version 3 added `shopping_list_items.archived_at`. Version 2
+The schema version is declared in `AppDatabase`. Version 3 added `shopping_list_items.archived_at`; version 4 added `product_types`
+and `items.product_type_id`. Version 2
 briefly shipped multiple shopping lists; that was dropped and its leftovers are harmless.
 
-`drift_schemas/` holds a JSON snapshot of each released schema (v1 and v3; v2 never reached `main`), and
+`drift_schemas/` holds a JSON snapshot of each released schema (v1, v3 and v4; v2 never reached `main`), and
 `test/migration_test.dart` upgrades every older snapshot to the current version, checks the result matches the
 generated schema and that data survives. When you bump `schemaVersion`:
 
