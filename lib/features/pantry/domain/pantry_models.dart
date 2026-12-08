@@ -25,6 +25,26 @@ class PantryEntry {
   bool get isExpiringSoon => daysLeft != null && daysLeft! <= expiringSoonDays;
 }
 
+/// Aggregated pantry entry by product type (e.g., "Long-grain Rice" = sum of all brands).
+class ProductTypeEntry {
+  ProductTypeEntry({
+    required this.productType,
+    required this.totalQty,
+    required this.nextExpiry,
+    required this.items,
+    DateTime? now,
+  }) : daysLeft = nextExpiry == null ? null : daysUntil(nextExpiry, now);
+
+  final ProductType productType;
+  final double totalQty;
+  final DateTime? nextExpiry;
+  final List<PantryEntry> items;
+  final int? daysLeft;
+
+  bool get isLowStock => items.any((e) => e.isLowStock);
+  bool get isExpiringSoon => daysLeft != null && daysLeft! <= expiringSoonDays;
+}
+
 class StorePrice {
   const StorePrice(this.store, this.observation);
   final Supermarket store;

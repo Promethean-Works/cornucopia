@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:cornucopia/core/database/app_database.dart';
+import 'package:cornucopia/features/scanner/data/off_models.dart';
 import 'package:cornucopia/features/scanner/data/open_food_facts_service.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';

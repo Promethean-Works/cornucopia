@@ -6,6 +6,7 @@
 // docs/data-model.md), then add a data test below for the new step.
 
 import 'package:cornucopia/core/database/app_database.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,7 +17,7 @@ void main() {
   late SchemaVerifier verifier;
   setUpAll(() => verifier = SchemaVerifier(GeneratedHelper()));
 
-  const current = 3;
+  const current = 4;
 
   test('the latest schema snapshot is the app schema version', () async {
     final db = AppDatabase(NativeDatabase.memory());
@@ -43,7 +44,7 @@ void main() {
     });
   }
 
-  test('v1 data survives the upgrade to v3', () async {
+  test('v1 data survives the upgrade to the current schema', () async {
     final schema = await verifier.schemaAt(1);
     // 2026-12-01T00:00:00Z; drift stores DateTime as unix seconds.
     const created = 1764547200;
@@ -100,5 +101,43 @@ void main() {
     // The bare v1 schema has only the store inserted above; guards against a
     // future onUpgrade that re-seeds and duplicates the user's stores.
     expect((await db.allSupermarkets()).map((s) => s.slug), ['lidl']);
+  });
+  test('v3 items survive the upgrade to v4 and can join a product type',
+      () async {
+    final schema = await verifier.schemaAt(3);
+    const created = 1764547200;
+    schema.rawDatabase.execute(
+      'INSERT INTO items (id, name, barcode, pantry_section, '
+      'finance_category, base_unit, min_stock_qty, auto_restock, '
+      'default_restock_qty, created_at) '
+      "VALUES (1, 'Rice', '5601234567890', 'Pantry', 'groceries_food', "
+      "'g', 500, 1, 1000, $created)",
+    );
+
+    final db = AppDatabase(schema.newConnection());
+    addTearDown(db.close);
+    await verifier.migrateAndValidate(db, 4);
+
+    final item = await db.select(db.items).getSingle();
+    expect(item.name, 'Rice');
+    expect(item.minStockQty, 500);
+    expect(item.productTypeId, isNull);
+
+    final typeId = await db.into(db.productTypes).insert(
+          ProductTypesCompanion.insert(
+            name: 'Long-grain Rice',
+            pantrySection: 'Pantry',
+            baseUnit: BaseUnit.g,
+          ),
+        );
+    await (db.update(db.items)..where((i) => i.id.equals(1)))
+        .write(ItemsCompanion(productTypeId: Value(typeId)));
+    expect((await db.select(db.items).getSingle()).productTypeId, typeId);
+    expect((await db.select(db.productTypes).getSingle()).createdAt,
+        isA<DateTime>());
+
+    // Deleting the type unlinks the item rather than deleting it.
+    await db.delete(db.productTypes).go();
+    expect((await db.select(db.items).getSingle()).productTypeId, isNull);
   });
 }

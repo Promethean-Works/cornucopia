@@ -13,6 +13,7 @@ part 'app_database.g.dart';
   tables: [
     Supermarkets,
     Items,
+    ProductTypes,
     PurchaseLogs,
     StockBatches,
     PriceObservations,
@@ -42,7 +43,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   static const _seedSupermarkets = <(String, String, String)>[
     ('continente', 'Continente', '#E30613'),
@@ -74,6 +75,12 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(
                 shoppingListItems, shoppingListItems.archivedAt);
           }
+          // v4: product types, and items.product_type_id pointing at them.
+          if (from < 4) {
+            await m.createTable(productTypes);
+            await m.addColumn(items, items.productTypeId);
+            await m.create(idxItemsProductType);
+          }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
@@ -100,12 +107,14 @@ class AppDatabase extends _$AppDatabase {
   // -------------------------------------------------------------------------
   // Shared queries
   // -------------------------------------------------------------------------
-
   Future<List<Supermarket>> allSupermarkets() =>
       (select(supermarkets)..orderBy([(s) => OrderingTerm.asc(s.id)])).get();
 
   Stream<List<Supermarket>> watchSupermarkets() =>
       (select(supermarkets)..orderBy([(s) => OrderingTerm.asc(s.id)])).watch();
+
+  Future<List<ProductType>> allProductTypes() =>
+      (select(productTypes)..orderBy([(pt) => OrderingTerm.asc(pt.name)])).get();
 
   Future<double> totalRemaining(int itemId) async {
     final sum = stockBatches.remainingQty.sum();

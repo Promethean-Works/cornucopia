@@ -85,10 +85,10 @@ class Supermarkets extends Table {
   TextColumn get displayName => text()();
   TextColumn get logoColor => text()();
 }
-
 /// Canonical product catalog, standardised to base metric units.
 @DataClassName('Item')
 @TableIndex(name: 'idx_items_barcode', columns: {#barcode})
+@TableIndex(name: 'idx_items_product_type', columns: {#productTypeId})
 class Items extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get name => text().unique()();
@@ -99,6 +99,18 @@ class Items extends Table {
   RealColumn get minStockQty => real().withDefault(const Constant(0))();
   BoolColumn get autoRestock => boolean().withDefault(const Constant(false))();
   RealColumn get defaultRestockQty => real().withDefault(const Constant(1))();
+  IntColumn get productTypeId => integer().nullable().references(ProductTypes, #id, onDelete: KeyAction.setNull)();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+}
+
+/// Product type grouping (e.g., "Long-grain Rice", "Whole Milk", "All-purpose Flour").
+/// Multiple items (different brands) can belong to the same product type.
+@DataClassName('ProductType')
+class ProductTypes extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get name => text().unique()();
+  TextColumn get pantrySection => text()();
+  TextColumn get baseUnit => text().map(const BaseUnitConverter())();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 }
 
