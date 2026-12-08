@@ -18,6 +18,10 @@ void main() {
     await SampleDataService(db).load();
   });
 
+  tearDown(() async {
+    await db.close();
+  });
+
   /// Drift schedules a zero-delay timer when a stream loses its last listener;
   /// unmount and pump so none is pending when the test ends.
   void unmountAtEnd(WidgetTester tester) => addTearDown(() async {

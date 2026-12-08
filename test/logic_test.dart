@@ -16,10 +16,9 @@ import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 void main() {
-  regressions();
-  ocrEnhancement();
   late AppDatabase db;
   late PantryRepository pantry;
   late RecipeRepository recipes;
@@ -32,6 +31,11 @@ void main() {
     shopping = ShoppingRepository(db);
   });
   tearDown(() => db.close());
+
+  // These suites run under the setUp above, so they reuse its database instead
+  // of opening a second one per test.
+  regressions(() => db);
+  ocrEnhancement();
 
   Future<int> milk({bool auto = true}) => pantry.addItem(
     name: 'Whole Milk',
@@ -908,18 +912,18 @@ void main() {
 }
 
 // Appended regression tests -------------------------------------------------
-void regressions() {
+void regressions(AppDatabase Function() database) {
   late AppDatabase db;
   late PantryRepository pantry;
   late ShoppingRepository shopping;
-  setUp(() {
-    db = AppDatabase(NativeDatabase.memory());
-    pantry = PantryRepository(db);
-    shopping = ShoppingRepository(db);
-  });
-  tearDown(() => db.close());
 
   group('regressions', () {
+    setUp(() {
+      db = database();
+      pantry = PantryRepository(db);
+      shopping = ShoppingRepository(db);
+    });
+
     test(
       'auto-restock row is cleared once stock is back above minimum',
       () async {
@@ -987,9 +991,16 @@ void regressions() {
       addTearDown(() => dir.deleteSync(recursive: true));
       final path = '${dir.path}/b.sqlite';
       await db.customStatement('VACUUM INTO ?', [path]);
-      final copy = AppDatabase(NativeDatabase(File(path)));
-      expect((await copy.select(copy.items).get()).single.name, 'Rice');
-      await copy.close();
+      // Checked with raw SQLite: a second AppDatabase while [db] is open is
+      // what drift warns about. backup_test.dart reopens a copy with drift.
+      BackupService.validateBackupFile(
+        path,
+        appSchemaVersion: db.schemaVersion,
+      );
+      final copy = sqlite.sqlite3.open(path, mode: sqlite.OpenMode.readOnly);
+      addTearDown(copy.close);
+      expect(copy.userVersion, db.schemaVersion);
+      expect(copy.select('SELECT name FROM items').single['name'], 'Rice');
     });
 
     test('receipt parser keeps real products, skips payment lines', () {

@@ -24,6 +24,11 @@ the ledger's needs-vs-treats summary.
 | `alcohol` | Alcohol | treat |
 | `other` | Other | treat |
 
+A product found by barcode gets a suggested category and pantry section from its Open Food Facts
+`categories_tags`, which list every ancestor category. Anything with a non-alcoholic tag (sodas, juices and
+alcohol-free beers all carry `en:non-alcoholic-beverages`) is never classed as `alcohol`, even if it also has
+an alcoholic tag; you can change the category when adding the item.
+
 ## Tables
 
 | Table | Purpose | Key columns |
@@ -67,3 +72,15 @@ receipts match that item first.
 
 The schema version is declared in `AppDatabase`. Version 3 added `shopping_list_items.archived_at`. Version 2
 briefly shipped multiple shopping lists; that was dropped and its leftovers are harmless.
+
+`drift_schemas/` holds a JSON snapshot of each released schema (v1 and v3; v2 never reached `main`), and
+`test/migration_test.dart` upgrades every older snapshot to the current version, checks the result matches the
+generated schema and that data survives. When you bump `schemaVersion`:
+
+```sh
+dart run drift_dev schema dump lib/core/database/app_database.dart drift_schemas/
+dart run drift_dev schema generate drift_schemas/ test/generated_migrations/
+```
+
+then update `current` in `test/migration_test.dart` and add a data test for the new step. Commit the snapshot
+and the generated helpers.
