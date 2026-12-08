@@ -104,6 +104,7 @@ class ShoppingScreen extends ConsumerWidget {
     final items = await pantry.allItems();
     if (!context.mounted) return;
     final nameC = TextEditingController();
+    final nameFocus = FocusNode();
     final qtyC = TextEditingController(text: '1');
     var unit = BaseUnit.pcs;
     Item? existing;
@@ -118,7 +119,7 @@ class ShoppingScreen extends ConsumerWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => DisposeOnUnmount(
-        notifiers: [nameC, qtyC],
+        notifiers: [nameC, nameFocus, qtyC],
         child: StatefulBuilder(
           builder: (context, setState) => AlertDialog(
             title: const Text('Add to list'),
@@ -126,6 +127,10 @@ class ShoppingScreen extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Autocomplete<Item>(
+                  // Our own controller, so the dialog reads the name directly
+                  // instead of copying it from Autocomplete's.
+                  textEditingController: nameC,
+                  focusNode: nameFocus,
                   displayStringForOption: (i) => i.name,
                   optionsBuilder: (v) {
                     final t = v.text.trim().toLowerCase();
@@ -134,19 +139,15 @@ class ShoppingScreen extends ConsumerWidget {
                   },
                   onSelected: (i) => setState(() {
                     existing = i;
-                    nameC.text = i.name;
                     qtyC.text = formatQtyNumberLocal(i.defaultRestockQty);
                   }),
                   fieldViewBuilder: (context, controller, focus, _) {
-                    controller.addListener(() {
-                      nameC.text = controller.text;
-                      final m = matchFor(controller.text);
-                      if (m?.id != existing?.id) setState(() => existing = m);
-                    });
                     return TextField(
                       controller: controller,
                       focusNode: focus,
                       autofocus: true,
+                      onChanged: (text) =>
+                          setState(() => existing = matchFor(text)),
                       textCapitalization: TextCapitalization.sentences,
                       decoration: const InputDecoration(
                         labelText: 'Item name',
