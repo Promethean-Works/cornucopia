@@ -6,6 +6,7 @@ import '../../../core/providers.dart';
 import '../../../core/theme/cornucopia_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/common.dart';
+import '../../../core/widgets/dispose_on_unmount.dart';
 import '../domain/shopping_models.dart';
 import '../data/shopping_repository.dart';
 import 'checkout_sheet.dart';
@@ -72,7 +73,7 @@ class ShoppingScreen extends ConsumerWidget {
       floatingActionButton: cart == null || cart.lines.isEmpty
           ? null
           : FloatingActionButton.extended(
-        heroTag: 'fab_shopping',
+              heroTag: 'fab_shopping',
               onPressed: () => _checkout(context, ref, cart),
               icon: const Icon(Icons.shopping_bag_outlined),
               label: const Text('Checkout & Log Purchase'),
@@ -116,84 +117,85 @@ class ShoppingScreen extends ConsumerWidget {
 
     final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: const Text('Add to list'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Autocomplete<Item>(
-                displayStringForOption: (i) => i.name,
-                optionsBuilder: (v) {
-                  final t = v.text.trim().toLowerCase();
-                  if (t.isEmpty) return const Iterable<Item>.empty();
-                  return items.where((i) => i.name.toLowerCase().contains(t));
-                },
-                onSelected: (i) => setState(() {
-                  existing = i;
-                  nameC.text = i.name;
-                  qtyC.text = formatQtyNumberLocal(i.defaultRestockQty);
-                }),
-                fieldViewBuilder: (context, controller, focus, _) {
-                  controller.addListener(() {
-                    nameC.text = controller.text;
-                    final m = matchFor(controller.text);
-                    if (m?.id != existing?.id) setState(() => existing = m);
-                  });
-                  return TextField(
-                    controller: controller,
-                    focusNode: focus,
-                    autofocus: true,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(
-                      labelText: 'Item name',
-                      helperText: 'Pick an existing item or type a new one',
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: qtyC,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+      builder: (_) => DisposeOnUnmount(
+        notifiers: [nameC, qtyC],
+        child: StatefulBuilder(
+          builder: (context, setState) => AlertDialog(
+            title: const Text('Add to list'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Autocomplete<Item>(
+                  displayStringForOption: (i) => i.name,
+                  optionsBuilder: (v) {
+                    final t = v.text.trim().toLowerCase();
+                    if (t.isEmpty) return const Iterable<Item>.empty();
+                    return items.where((i) => i.name.toLowerCase().contains(t));
+                  },
+                  onSelected: (i) => setState(() {
+                    existing = i;
+                    nameC.text = i.name;
+                    qtyC.text = formatQtyNumberLocal(i.defaultRestockQty);
+                  }),
+                  fieldViewBuilder: (context, controller, focus, _) {
+                    controller.addListener(() {
+                      nameC.text = controller.text;
+                      final m = matchFor(controller.text);
+                      if (m?.id != existing?.id) setState(() => existing = m);
+                    });
+                    return TextField(
+                      controller: controller,
+                      focusNode: focus,
+                      autofocus: true,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: const InputDecoration(
+                        labelText: 'Item name',
+                        helperText: 'Pick an existing item or type a new one',
+                      ),
+                    );
+                  },
                 ),
-                decoration: InputDecoration(
-                  labelText:
-                      'Quantity (${(existing?.baseUnit ?? unit).label})',
-                ),
-              ),
-              if (existing == null && nameC.text.trim().isNotEmpty) ...[
                 const SizedBox(height: 12),
-                DropdownButtonFormField<BaseUnit>(
-                  initialValue: unit,
-                  decoration: const InputDecoration(labelText: 'Unit'),
-                  items: [
-                    for (final u in BaseUnit.values)
-                      DropdownMenuItem(value: u, child: Text(u.label)),
-                  ],
-                  onChanged: (v) => setState(() => unit = v ?? unit),
+                TextField(
+                  controller: qtyC,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText:
+                        'Quantity (${(existing?.baseUnit ?? unit).label})',
+                  ),
                 ),
+                if (existing == null && nameC.text.trim().isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<BaseUnit>(
+                    initialValue: unit,
+                    decoration: const InputDecoration(labelText: 'Unit'),
+                    items: [
+                      for (final u in BaseUnit.values)
+                        DropdownMenuItem(value: u, child: Text(u.label)),
+                    ],
+                    onChanged: (v) => setState(() => unit = v ?? unit),
+                  ),
+                ],
               ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Add'),
+              ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Add'),
-            ),
-          ],
         ),
       ),
     );
     final name = nameC.text.trim();
     final qty = parseDecimal(qtyC.text);
-    nameC.dispose();
-    qtyC.dispose();
     if (ok != true || name.isEmpty || qty == null || qty <= 0) return;
     var item = existing ?? matchFor(name);
     final id =
@@ -574,28 +576,30 @@ class _CartRow extends ConsumerWidget {
     );
     final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: Text('Quantity of ${line.item.name}'),
-        content: TextField(
-          controller: c,
-          autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(suffixText: line.item.baseUnit.label),
+      builder: (dialogContext) => DisposeOnUnmount(
+        notifiers: [c],
+        child: AlertDialog(
+          title: Text('Quantity of ${line.item.name}'),
+          content: TextField(
+            controller: c,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(suffixText: line.item.baseUnit.label),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Save'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Save'),
-          ),
-        ],
       ),
     );
     final v = parseDecimal(c.text);
-    c.dispose();
     if (ok == true && v != null && v > 0) await repo.setQty(line.row.id, v);
   }
 
@@ -605,28 +609,30 @@ class _CartRow extends ConsumerWidget {
     );
     final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: Text('Price for ${line.item.name}'),
-        content: TextField(
-          controller: c,
-          autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(prefixText: '€ '),
+      builder: (dialogContext) => DisposeOnUnmount(
+        notifiers: [c],
+        child: AlertDialog(
+          title: Text('Price for ${line.item.name}'),
+          content: TextField(
+            controller: c,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(prefixText: '€ '),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Save'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Save'),
-          ),
-        ],
       ),
     );
     final v = c.text.trim().isEmpty ? null : parseDecimal(c.text);
-    c.dispose();
     if (ok == true) await repo.setEstimatedPrice(line.row.id, v);
   }
 }
