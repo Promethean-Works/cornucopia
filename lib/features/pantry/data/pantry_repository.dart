@@ -5,6 +5,9 @@ import 'package:drift/drift.dart';
 import '../../../core/database/app_database.dart';
 import '../domain/pantry_models.dart';
 
+/// A scanned pack: size in the item's base unit and price per pack, if known.
+typedef ScanPack = ({double qty, double? price});
+
 class PantryRepository {
   PantryRepository(this._db);
   final AppDatabase _db;
@@ -283,24 +286,15 @@ class PantryRepository {
   Future<List<Item>> allItems() =>
       (_db.select(_db.items)..orderBy([(i) => OrderingTerm.asc(i.name)])).get();
 
-  /// How much one scan of [itemId] adds or removes, in the item's base unit:
-  /// the pack size last logged for [barcode] (else for any of the item's
-  /// barcodes), else the size of the newest stock batch, else 1.
-  Future<double> scanPackSize(int itemId, {String? barcode}) async {
-    final observations =
-        await (_db.select(_db.priceObservations)
-              ..where(
-                (o) => o.itemId.equals(itemId) & o.packQty.isBiggerThanValue(0),
-              )
-              ..orderBy([
-                (o) => OrderingTerm.desc(o.observedAt),
-                (o) => OrderingTerm.desc(o.id),
-              ]))
-            .get();
-    final observed =
-        observations.where((o) => o.barcode == barcode).firstOrNull ??
-        observations.firstOrNull;
-    if (observed != null) return observed.packQty;
+  /// One scanned pack of [itemId]: its size in the item's base unit and, when
+  /// known, what it cost. Both come from the price last logged for [barcode]
+  /// (else for any of the item's barcodes); with no logged price, the size is
+  /// that of the newest stock batch, else 1, and the price is unknown.
+  Future<ScanPack> scanPack(int itemId, {String? barcode}) async {
+    final observed = await _lastObservation(itemId, barcode);
+    if (observed != null) {
+      return (qty: observed.packQty, price: observed.pricePaid);
+    }
     final newest =
         await (_db.select(_db.stockBatches)
               ..where(
@@ -313,7 +307,27 @@ class PantryRepository {
               ])
               ..limit(1))
             .getSingleOrNull();
-    return newest?.initialQty ?? 1;
+    return (qty: newest?.initialQty ?? 1, price: null);
+  }
+
+  /// The price last logged for [barcode] of [itemId], else for any of its
+  /// barcodes.
+  Future<PriceObservation?> _lastObservation(
+    int itemId,
+    String? barcode,
+  ) async {
+    final observations =
+        await (_db.select(_db.priceObservations)
+              ..where(
+                (o) => o.itemId.equals(itemId) & o.packQty.isBiggerThanValue(0),
+              )
+              ..orderBy([
+                (o) => OrderingTerm.desc(o.observedAt),
+                (o) => OrderingTerm.desc(o.id),
+              ]))
+            .get();
+    return observations.where((o) => o.barcode == barcode).firstOrNull ??
+        observations.firstOrNull;
   }
 
   // ---- Commands ------------------------------------------------------------
@@ -368,6 +382,37 @@ class PantryRepository {
         );
     await _db.pruneAutoRestock(itemId);
     return id;
+  });
+
+  /// Adds [packs] scanned packs of [itemId] as one stock batch, priced from
+  /// [scanPack] to the cent, and logs that pack price again, at the same
+  /// store, as a new observation for [barcode]: the purchase becomes the
+  /// latest price. With no logged price the batch costs €0 and no price is
+  /// logged. Returns the quantity added and its price.
+  Future<ScanPack> addScannedPacks(
+    int itemId, {
+    required int packs,
+    String? barcode,
+  }) => _db.transaction(() async {
+    final observed = await _lastObservation(itemId, barcode);
+    final pack = await scanPack(itemId, barcode: barcode);
+    final qty = pack.qty * packs;
+    final price = pack.price == null
+        ? null
+        : (pack.price! * packs * 100).round() / 100;
+    await addStockBatch(itemId: itemId, qty: qty, pricePaid: price ?? 0);
+    if (observed != null) {
+      await _db.recordPriceObservation(
+        itemId: itemId,
+        supermarketId: observed.supermarketId,
+        packQty: observed.packQty,
+        baseUnit: observed.baseUnit,
+        pricePaid: observed.pricePaid,
+        isPromo: observed.isPromo,
+        barcode: barcode ?? observed.barcode,
+      );
+    }
+    return (qty: qty, price: price);
   });
 
   Future<void> logStorePrice({

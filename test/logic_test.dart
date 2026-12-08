@@ -47,33 +47,114 @@ void main() {
     defaultRestockQty: 2000,
   );
 
+  test('scan pack takes size and price from the barcode, then any price, then a batch', () async {
+    final id = await milk();
+    expect(await pantry.scanPack(id, barcode: '560'), (qty: 1, price: null));
+    await pantry.addStockBatch(itemId: id, qty: 750, pricePaid: 1);
+    // A batch gives the size, but its price isn't a logged price.
+    expect(await pantry.scanPack(id, barcode: '560'), (qty: 750, price: null));
+    final store = (await db.allSupermarkets()).first.id;
+    await pantry.logStorePrice(
+      itemId: id,
+      supermarketId: store,
+      packQty: 1000,
+      pricePaid: 1.29,
+      baseUnit: BaseUnit.ml,
+      barcode: '560',
+    );
+    await pantry.logStorePrice(
+      itemId: id,
+      supermarketId: store,
+      packQty: 500,
+      pricePaid: 0.79,
+      baseUnit: BaseUnit.ml,
+      barcode: '999',
+    );
+    expect(await pantry.scanPack(id, barcode: '560'), (qty: 1000, price: 1.29));
+    expect(await pantry.scanPack(id, barcode: '999'), (qty: 500, price: 0.79));
+    // newest
+    expect(await pantry.scanPack(id, barcode: 'other'), (
+      qty: 500,
+      price: 0.79,
+    ));
+  });
+
   test(
-    'scan pack size prefers the barcode, then any price, then a batch',
+    'adding scanned packs prices the batch and logs the price again',
     () async {
       final id = await milk();
-      expect(await pantry.scanPackSize(id, barcode: '560'), 1);
-      await pantry.addStockBatch(itemId: id, qty: 750, pricePaid: 1);
-      expect(await pantry.scanPackSize(id, barcode: '560'), 750);
+      final stores = await db.allSupermarkets();
+      await pantry.logStorePrice(
+        itemId: id,
+        supermarketId: stores[2].id,
+        packQty: 1000,
+        pricePaid: 0.333,
+        baseUnit: BaseUnit.ml,
+        isPromo: true,
+        barcode: '560',
+      );
+      final added = await pantry.addScannedPacks(id, packs: 3, barcode: '560');
+      // 3 × 0.333 = 0.999, kept to the cent.
+      expect(added, (qty: 3000, price: 1.0));
+      final batch = await db.select(db.stockBatches).getSingle();
+      expect((batch.initialQty, batch.pricePaid), (3000, 1.0));
+      final logged = await (db.select(
+        db.priceObservations,
+      )..orderBy([(o) => OrderingTerm.desc(o.id)])).get();
+      expect(logged, hasLength(2));
+      final o = logged.first;
+      // One observation per pack, at the same store and promo flag.
+      expect(
+        (
+          o.itemId,
+          o.supermarketId,
+          o.packQty,
+          o.pricePaid,
+          o.isPromo,
+          o.barcode,
+        ),
+        (id, stores[2].id, 1000, 0.333, true, '560'),
+      );
+    },
+  );
+
+  test(
+    'adding scanned packs with no logged price adds at €0, logs nothing',
+    () async {
+      final id = await milk();
+      expect(await pantry.addScannedPacks(id, packs: 2, barcode: '560'), (
+        qty: 2,
+        price: null,
+      ));
+      expect((await db.select(db.stockBatches).getSingle()).pricePaid, 0);
+      expect(await db.select(db.priceObservations).get(), isEmpty);
+    },
+  );
+
+  test(
+    'scanning under a new barcode logs the price for that barcode',
+    () async {
+      final id = await milk();
       final store = (await db.allSupermarkets()).first.id;
       await pantry.logStorePrice(
         itemId: id,
         supermarketId: store,
         packQty: 1000,
-        pricePaid: 1,
+        pricePaid: 1.29,
         baseUnit: BaseUnit.ml,
         barcode: '560',
       );
-      await pantry.logStorePrice(
-        itemId: id,
-        supermarketId: store,
-        packQty: 500,
-        pricePaid: 1,
-        baseUnit: BaseUnit.ml,
-        barcode: '999',
-      );
-      expect(await pantry.scanPackSize(id, barcode: '560'), 1000);
-      expect(await pantry.scanPackSize(id, barcode: '999'), 500);
-      expect(await pantry.scanPackSize(id, barcode: 'other'), 500); // newest
+      await pantry.addScannedPacks(id, packs: 1, barcode: '777');
+      expect(await pantry.scanPack(id, barcode: '777'), (
+        qty: 1000,
+        price: 1.29,
+      ));
+      final newest =
+          await (db.select(db.priceObservations)
+                ..orderBy([(o) => OrderingTerm.desc(o.id)])
+                ..limit(1))
+              .getSingle();
+      expect(newest.barcode, '777');
     },
   );
 

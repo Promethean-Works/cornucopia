@@ -413,26 +413,77 @@ void main() {
     await settle(tester);
   }
 
-  testWidgets('barcode sheet adds scanned packs to stock', (tester) async {
+  testWidgets('barcode sheet adds scanned packs at the last logged price', (
+    tester,
+  ) async {
     final oil = await (db.select(
       db.items,
     )..where((i) => i.name.equals('Extra Virgin Olive Oil'))).getSingle();
-    final pack = await PantryRepository(db).scanPackSize(oil.id, barcode: '0');
+    final pack = await PantryRepository(db).scanPack(oil.id, barcode: '0');
+    expect(pack.price, isNotNull); // sample data logs oil prices
+    final cost = (pack.price! * 2 * 100).round() / 100;
+    final observed = (await db.select(db.priceObservations).get()).length;
+    final ids = (await db.select(db.stockBatches).get())
+        .map((b) => b.id)
+        .toSet();
     final before = await db.totalRemaining(oil.id);
     await showSheet(tester, oil);
-    expect(find.text('1 × ${formatQty(pack, BaseUnit.ml)}'), findsOneWidget);
+    expect(
+      find.text('1 × ${formatQty(pack.qty, BaseUnit.ml)}'),
+      findsOneWidget,
+    );
     await tester.tap(find.byTooltip('One pack more'));
     await tester.pump();
-    expect(find.text('2 × ${formatQty(pack, BaseUnit.ml)}'), findsOneWidget);
-    await tester.tap(find.text('Add ${formatQty(pack * 2, BaseUnit.ml)}'));
+    expect(
+      find.text('2 × ${formatQty(pack.qty, BaseUnit.ml)}'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('${formatEur(cost)} at the last logged price.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Add ${formatQty(pack.qty * 2, BaseUnit.ml)}'));
     await settle(tester);
-    expect(await db.totalRemaining(oil.id), before + pack * 2);
+    expect(await db.totalRemaining(oil.id), before + pack.qty * 2);
+    final added = (await db.select(db.stockBatches).get())
+        .where((b) => !ids.contains(b.id))
+        .single;
+    expect(added.pricePaid, cost);
+    expect(
+      await db.select(db.priceObservations).get(),
+      hasLength(observed + 1),
+    );
     expect(
       find.text(
-        'Added ${formatQty(pack * 2, BaseUnit.ml)} of Extra Virgin Olive Oil.',
+        'Added ${formatQty(pack.qty * 2, BaseUnit.ml)} of Extra Virgin Olive Oil at ${formatEur(cost)}.',
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('barcode sheet adds at €0 when no price is logged', (
+    tester,
+  ) async {
+    final oil = await (db.select(
+      db.items,
+    )..where((i) => i.name.equals('Extra Virgin Olive Oil'))).getSingle();
+    await (db.delete(
+      db.priceObservations,
+    )..where((o) => o.itemId.equals(oil.id))).go();
+    final ids = (await db.select(db.stockBatches).get())
+        .map((b) => b.id)
+        .toSet();
+    await showSheet(tester, oil);
+    expect(
+      find.text('No price logged yet, so it\'s added at €0.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.textContaining(RegExp(r'^Add \d')));
+    await settle(tester);
+    final added = (await db.select(db.stockBatches).get())
+        .where((b) => !ids.contains(b.id))
+        .single;
+    expect(added.pricePaid, 0);
   });
 
   testWidgets('barcode sheet removes stock FIFO and reports the choice', (
