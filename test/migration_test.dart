@@ -16,7 +16,7 @@ void main() {
   late SchemaVerifier verifier;
   setUpAll(() => verifier = SchemaVerifier(GeneratedHelper()));
 
-  const current = 3;
+  const current = 5;
 
   test('the latest schema snapshot is the app schema version', () async {
     final db = AppDatabase(NativeDatabase.memory());
