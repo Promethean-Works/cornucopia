@@ -33,6 +33,7 @@ class _DualScannerScreenState extends ConsumerState<DualScannerScreen>
 
   ScanMode _mode = ScanMode.barcode;
   bool _busy = false;
+  ScanAction _scanAction = ScanAction.add;
   CameraController? _cameraController;
   bool _cameraInitialized = false;
   CameraLensDirection _cameraLensDirection = CameraLensDirection.back;
@@ -233,6 +234,8 @@ class _DualScannerScreenState extends ConsumerState<DualScannerScreen>
           existingItem: item,
           product: product,
           networkError: networkError,
+          initialAction: _scanAction,
+          onActionChanged: (a) => _scanAction = a,
         ),
       );
     } finally {

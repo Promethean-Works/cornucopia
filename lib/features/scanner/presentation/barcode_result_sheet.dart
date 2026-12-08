@@ -11,8 +11,8 @@ import '../../pantry/presentation/item_detail_screen.dart';
 import '../../pantry/presentation/item_form_sheet.dart';
 import '../data/off_models.dart';
 
-/// Result of a barcode scan: known pantry item (with store prices), a new
-/// Open Food Facts product to add, or an unknown code.
+/// Result of a barcode scan: known pantry item (add or remove packs, store
+/// prices), a new Open Food Facts product to add, or an unknown code.
 class BarcodeResultSheet extends ConsumerWidget {
   const BarcodeResultSheet({
     super.key,
@@ -20,12 +20,19 @@ class BarcodeResultSheet extends ConsumerWidget {
     this.existingItem,
     this.product,
     this.networkError,
+    this.initialAction = ScanAction.add,
+    this.onActionChanged,
   });
 
   final String barcode;
   final Item? existingItem;
   final OffProduct? product;
   final String? networkError;
+
+  /// Add or Remove, preselected for a known item; the scanner passes the
+  /// last choice so a run of scans keeps counting the same way.
+  final ScanAction initialAction;
+  final ValueChanged<ScanAction>? onActionChanged;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -37,7 +44,12 @@ class BarcodeResultSheet extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (existingItem != null)
-              _Existing(item: existingItem!)
+              _Existing(
+                item: existingItem!,
+                barcode: barcode,
+                initialAction: initialAction,
+                onActionChanged: onActionChanged,
+              )
             else if (product != null)
               _NewProduct(product: product!, barcode: barcode)
             else
@@ -49,17 +61,83 @@ class BarcodeResultSheet extends ConsumerWidget {
   }
 }
 
-class _Existing extends ConsumerWidget {
-  const _Existing({required this.item});
+/// What a scan of a known item does to its stock, like a till's sale/refund.
+enum ScanAction { add, remove }
+
+class _Existing extends ConsumerStatefulWidget {
+  const _Existing({
+    required this.item,
+    required this.barcode,
+    required this.initialAction,
+    this.onActionChanged,
+  });
   final Item item;
+  final String barcode;
+  final ScanAction initialAction;
+  final ValueChanged<ScanAction>? onActionChanged;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Existing> createState() => _ExistingState();
+}
+
+class _ExistingState extends ConsumerState<_Existing> {
+  late ScanAction _action = widget.initialAction;
+  int _packs = 1;
+  double? _packSize;
+  bool _saving = false;
+
+  Item get item => widget.item;
+
+  @override
+  void initState() {
+    super.initState();
+    ref
+        .read(pantryRepositoryProvider)
+        .scanPackSize(item.id, barcode: widget.barcode)
+        .then((size) {
+          if (mounted) setState(() => _packSize = size);
+        });
+  }
+
+  Future<void> _apply() async {
+    final size = _packSize;
+    if (size == null || _saving) return;
+    setState(() => _saving = true);
+    final repo = ref.read(pantryRepositoryProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final qty = size * _packs;
+    final String message;
+    if (_action == ScanAction.add) {
+      await repo.addStockBatch(itemId: item.id, qty: qty, pricePaid: 0);
+      message = 'Added ${formatQty(qty, item.baseUnit)} of ${item.name}.';
+    } else {
+      final taken = await repo.consumeItemFifo(item.id, qty);
+      message = taken < qty - 1e-9
+          ? 'Removed ${formatQty(taken, item.baseUnit)} of ${item.name}: '
+                'that was all in stock.'
+          : 'Removed ${formatQty(taken, item.baseUnit)} of ${item.name}.';
+    }
+    if (!mounted) return;
+    navigator.pop();
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final prices =
         ref.watch(itemStorePricesProvider(item.id)).value ?? const [];
     final batches =
         ref.watch(itemBatchesProvider(item.id)).value ?? const <StockBatch>[];
     final total = batches.fold<double>(0, (s, b) => s + b.remainingQty);
+    final size = _packSize;
+    final adding = _action == ScanAction.add;
+    final qty = size == null ? null : size * _packs;
+    final canApply = size != null && !_saving && (adding || total > 1e-9);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -68,6 +146,70 @@ class _Existing extends ConsumerWidget {
         Text(
           'In pantry: ${formatQty(total, item.baseUnit)}',
           style: const TextStyle(color: CornucopiaColors.mutedInk),
+        ),
+        const SizedBox(height: 16),
+        SizedBox(
+          width: double.infinity,
+          child: SegmentedButton<ScanAction>(
+            segments: const [
+              ButtonSegment(
+                value: ScanAction.add,
+                icon: Icon(Icons.add),
+                label: Text('Add'),
+              ),
+              ButtonSegment(
+                value: ScanAction.remove,
+                icon: Icon(Icons.remove),
+                label: Text('Remove'),
+              ),
+            ],
+            selected: {_action},
+            onSelectionChanged: (s) {
+              setState(() => _action = s.first);
+              widget.onActionChanged?.call(s.first);
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            IconButton(
+              tooltip: 'One pack fewer',
+              icon: const Icon(Icons.remove_circle_outline),
+              onPressed: _packs > 1 ? () => setState(() => _packs--) : null,
+            ),
+            Expanded(
+              child: Text(
+                size == null
+                    ? '$_packs'
+                    : '$_packs × ${formatQty(size, item.baseUnit)}',
+                key: const ValueKey('scan-pack-count'),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            IconButton(
+              tooltip: 'One pack more',
+              icon: const Icon(Icons.add_circle_outline),
+              onPressed: () => setState(() => _packs++),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+            icon: Icon(
+              adding ? Icons.add_shopping_cart : Icons.remove_shopping_cart,
+            ),
+            label: Text(
+              qty == null
+                  ? (adding ? 'Add' : 'Remove')
+                  : '${adding ? 'Add' : 'Remove'} ${formatQty(qty, item.baseUnit)}',
+            ),
+            onPressed: canApply ? _apply : null,
+          ),
         ),
         const SizedBox(height: 16),
         Text('Store prices', style: Theme.of(context).textTheme.titleSmall),
@@ -104,8 +246,7 @@ class _Existing extends ConsumerWidget {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+              child: OutlinedButton(
                 onPressed: () {
                   // `go`, not `push`: the scanner is on the root navigator
                   // above the tab shell, and pushing a shell route from there
