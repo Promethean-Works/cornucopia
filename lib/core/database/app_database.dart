@@ -22,6 +22,7 @@ part 'app_database.g.dart';
     ShoppingListItems,
     ProductCache,
     ReceiptAliases,
+    TinyPlatesCache,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -43,7 +44,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   static const _seedSupermarkets = <(String, String, String)>[
     ('continente', 'Continente', '#E30613'),
@@ -80,6 +81,10 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(productTypes);
             await m.addColumn(items, items.productTypeId);
             await m.create(idxItemsProductType);
+          }
+          // v5: cache for Tiny Plates recipe responses.
+          if (from < 5) {
+            await m.createTable(tinyPlatesCache);
           }
         },
         beforeOpen: (details) async {

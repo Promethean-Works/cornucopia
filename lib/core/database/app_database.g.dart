@@ -4813,6 +4813,320 @@ class ReceiptAliasesCompanion extends UpdateCompanion<ReceiptAlias> {
   }
 }
 
+class $TinyPlatesCacheTable extends TinyPlatesCache
+    with TableInfo<$TinyPlatesCacheTable, CachedTinyPlatesResponse> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TinyPlatesCacheTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _keyMeta = const VerificationMeta('key');
+  @override
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+    'key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _jsonMeta = const VerificationMeta('json');
+  @override
+  late final GeneratedColumn<String> json = GeneratedColumn<String>(
+    'json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fetchedAtMeta = const VerificationMeta(
+    'fetchedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> fetchedAt = GeneratedColumn<DateTime>(
+    'fetched_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _expiresAtMeta = const VerificationMeta(
+    'expiresAt',
+  );
+  @override
+  late final GeneratedColumn<int> expiresAt = GeneratedColumn<int>(
+    'expires_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [key, json, fetchedAt, expiresAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'tiny_plates_cache';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CachedTinyPlatesResponse> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('key')) {
+      context.handle(
+        _keyMeta,
+        key.isAcceptableOrUnknown(data['key']!, _keyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_keyMeta);
+    }
+    if (data.containsKey('json')) {
+      context.handle(
+        _jsonMeta,
+        json.isAcceptableOrUnknown(data['json']!, _jsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_jsonMeta);
+    }
+    if (data.containsKey('fetched_at')) {
+      context.handle(
+        _fetchedAtMeta,
+        fetchedAt.isAcceptableOrUnknown(data['fetched_at']!, _fetchedAtMeta),
+      );
+    }
+    if (data.containsKey('expires_at')) {
+      context.handle(
+        _expiresAtMeta,
+        expiresAt.isAcceptableOrUnknown(data['expires_at']!, _expiresAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_expiresAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {key};
+  @override
+  CachedTinyPlatesResponse map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CachedTinyPlatesResponse(
+      key: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key'],
+      )!,
+      json: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}json'],
+      )!,
+      fetchedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}fetched_at'],
+      )!,
+      expiresAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}expires_at'],
+      )!,
+    );
+  }
+
+  @override
+  $TinyPlatesCacheTable createAlias(String alias) {
+    return $TinyPlatesCacheTable(attachedDatabase, alias);
+  }
+}
+
+class CachedTinyPlatesResponse extends DataClass
+    implements Insertable<CachedTinyPlatesResponse> {
+  final String key;
+  final String json;
+  final DateTime fetchedAt;
+  final int expiresAt;
+  const CachedTinyPlatesResponse({
+    required this.key,
+    required this.json,
+    required this.fetchedAt,
+    required this.expiresAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['key'] = Variable<String>(key);
+    map['json'] = Variable<String>(json);
+    map['fetched_at'] = Variable<DateTime>(fetchedAt);
+    map['expires_at'] = Variable<int>(expiresAt);
+    return map;
+  }
+
+  TinyPlatesCacheCompanion toCompanion(bool nullToAbsent) {
+    return TinyPlatesCacheCompanion(
+      key: Value(key),
+      json: Value(json),
+      fetchedAt: Value(fetchedAt),
+      expiresAt: Value(expiresAt),
+    );
+  }
+
+  factory CachedTinyPlatesResponse.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CachedTinyPlatesResponse(
+      key: serializer.fromJson<String>(json['key']),
+      json: serializer.fromJson<String>(json['json']),
+      fetchedAt: serializer.fromJson<DateTime>(json['fetchedAt']),
+      expiresAt: serializer.fromJson<int>(json['expiresAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'key': serializer.toJson<String>(key),
+      'json': serializer.toJson<String>(json),
+      'fetchedAt': serializer.toJson<DateTime>(fetchedAt),
+      'expiresAt': serializer.toJson<int>(expiresAt),
+    };
+  }
+
+  CachedTinyPlatesResponse copyWith({
+    String? key,
+    String? json,
+    DateTime? fetchedAt,
+    int? expiresAt,
+  }) => CachedTinyPlatesResponse(
+    key: key ?? this.key,
+    json: json ?? this.json,
+    fetchedAt: fetchedAt ?? this.fetchedAt,
+    expiresAt: expiresAt ?? this.expiresAt,
+  );
+  CachedTinyPlatesResponse copyWithCompanion(TinyPlatesCacheCompanion data) {
+    return CachedTinyPlatesResponse(
+      key: data.key.present ? data.key.value : this.key,
+      json: data.json.present ? data.json.value : this.json,
+      fetchedAt: data.fetchedAt.present ? data.fetchedAt.value : this.fetchedAt,
+      expiresAt: data.expiresAt.present ? data.expiresAt.value : this.expiresAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CachedTinyPlatesResponse(')
+          ..write('key: $key, ')
+          ..write('json: $json, ')
+          ..write('fetchedAt: $fetchedAt, ')
+          ..write('expiresAt: $expiresAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(key, json, fetchedAt, expiresAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CachedTinyPlatesResponse &&
+          other.key == this.key &&
+          other.json == this.json &&
+          other.fetchedAt == this.fetchedAt &&
+          other.expiresAt == this.expiresAt);
+}
+
+class TinyPlatesCacheCompanion
+    extends UpdateCompanion<CachedTinyPlatesResponse> {
+  final Value<String> key;
+  final Value<String> json;
+  final Value<DateTime> fetchedAt;
+  final Value<int> expiresAt;
+  final Value<int> rowid;
+  const TinyPlatesCacheCompanion({
+    this.key = const Value.absent(),
+    this.json = const Value.absent(),
+    this.fetchedAt = const Value.absent(),
+    this.expiresAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TinyPlatesCacheCompanion.insert({
+    required String key,
+    required String json,
+    this.fetchedAt = const Value.absent(),
+    required int expiresAt,
+    this.rowid = const Value.absent(),
+  }) : key = Value(key),
+       json = Value(json),
+       expiresAt = Value(expiresAt);
+  static Insertable<CachedTinyPlatesResponse> custom({
+    Expression<String>? key,
+    Expression<String>? json,
+    Expression<DateTime>? fetchedAt,
+    Expression<int>? expiresAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (key != null) 'key': key,
+      if (json != null) 'json': json,
+      if (fetchedAt != null) 'fetched_at': fetchedAt,
+      if (expiresAt != null) 'expires_at': expiresAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TinyPlatesCacheCompanion copyWith({
+    Value<String>? key,
+    Value<String>? json,
+    Value<DateTime>? fetchedAt,
+    Value<int>? expiresAt,
+    Value<int>? rowid,
+  }) {
+    return TinyPlatesCacheCompanion(
+      key: key ?? this.key,
+      json: json ?? this.json,
+      fetchedAt: fetchedAt ?? this.fetchedAt,
+      expiresAt: expiresAt ?? this.expiresAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
+    }
+    if (json.present) {
+      map['json'] = Variable<String>(json.value);
+    }
+    if (fetchedAt.present) {
+      map['fetched_at'] = Variable<DateTime>(fetchedAt.value);
+    }
+    if (expiresAt.present) {
+      map['expires_at'] = Variable<int>(expiresAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TinyPlatesCacheCompanion(')
+          ..write('key: $key, ')
+          ..write('json: $json, ')
+          ..write('fetchedAt: $fetchedAt, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -4830,6 +5144,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $ShoppingListItemsTable(this);
   late final $ProductCacheTable productCache = $ProductCacheTable(this);
   late final $ReceiptAliasesTable receiptAliases = $ReceiptAliasesTable(this);
+  late final $TinyPlatesCacheTable tinyPlatesCache = $TinyPlatesCacheTable(
+    this,
+  );
   late final Index idxItemsBarcode = Index(
     'idx_items_barcode',
     'CREATE INDEX idx_items_barcode ON items (barcode)',
@@ -4870,6 +5187,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     shoppingListItems,
     productCache,
     receiptAliases,
+    tinyPlatesCache,
     idxItemsBarcode,
     idxItemsProductType,
     idxPurchaseLogsDate,
@@ -9707,6 +10025,208 @@ typedef $$ReceiptAliasesTableProcessedTableManager =
       ReceiptAlias,
       PrefetchHooks Function({bool itemId})
     >;
+typedef $$TinyPlatesCacheTableCreateCompanionBuilder =
+    TinyPlatesCacheCompanion Function({
+      required String key,
+      required String json,
+      Value<DateTime> fetchedAt,
+      required int expiresAt,
+      Value<int> rowid,
+    });
+typedef $$TinyPlatesCacheTableUpdateCompanionBuilder =
+    TinyPlatesCacheCompanion Function({
+      Value<String> key,
+      Value<String> json,
+      Value<DateTime> fetchedAt,
+      Value<int> expiresAt,
+      Value<int> rowid,
+    });
+
+class $$TinyPlatesCacheTableFilterComposer
+    extends Composer<_$AppDatabase, $TinyPlatesCacheTable> {
+  $$TinyPlatesCacheTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get json => $composableBuilder(
+    column: $table.json,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get fetchedAt => $composableBuilder(
+    column: $table.fetchedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$TinyPlatesCacheTableOrderingComposer
+    extends Composer<_$AppDatabase, $TinyPlatesCacheTable> {
+  $$TinyPlatesCacheTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get json => $composableBuilder(
+    column: $table.json,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get fetchedAt => $composableBuilder(
+    column: $table.fetchedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$TinyPlatesCacheTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TinyPlatesCacheTable> {
+  $$TinyPlatesCacheTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get key =>
+      $composableBuilder(column: $table.key, builder: (column) => column);
+
+  GeneratedColumn<String> get json =>
+      $composableBuilder(column: $table.json, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get fetchedAt =>
+      $composableBuilder(column: $table.fetchedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get expiresAt =>
+      $composableBuilder(column: $table.expiresAt, builder: (column) => column);
+}
+
+class $$TinyPlatesCacheTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $TinyPlatesCacheTable,
+          CachedTinyPlatesResponse,
+          $$TinyPlatesCacheTableFilterComposer,
+          $$TinyPlatesCacheTableOrderingComposer,
+          $$TinyPlatesCacheTableAnnotationComposer,
+          $$TinyPlatesCacheTableCreateCompanionBuilder,
+          $$TinyPlatesCacheTableUpdateCompanionBuilder,
+          (
+            CachedTinyPlatesResponse,
+            BaseReferences<
+              _$AppDatabase,
+              $TinyPlatesCacheTable,
+              CachedTinyPlatesResponse
+            >,
+          ),
+          CachedTinyPlatesResponse,
+          PrefetchHooks Function()
+        > {
+  $$TinyPlatesCacheTableTableManager(
+    _$AppDatabase db,
+    $TinyPlatesCacheTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TinyPlatesCacheTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TinyPlatesCacheTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TinyPlatesCacheTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> key = const Value.absent(),
+                Value<String> json = const Value.absent(),
+                Value<DateTime> fetchedAt = const Value.absent(),
+                Value<int> expiresAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TinyPlatesCacheCompanion(
+                key: key,
+                json: json,
+                fetchedAt: fetchedAt,
+                expiresAt: expiresAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String key,
+                required String json,
+                Value<DateTime> fetchedAt = const Value.absent(),
+                required int expiresAt,
+                Value<int> rowid = const Value.absent(),
+              }) => TinyPlatesCacheCompanion.insert(
+                key: key,
+                json: json,
+                fetchedAt: fetchedAt,
+                expiresAt: expiresAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$TinyPlatesCacheTable, CachedTinyPlatesResponse>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $TinyPlatesCacheTable,
+                    CachedTinyPlatesResponse
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$TinyPlatesCacheTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $TinyPlatesCacheTable,
+      CachedTinyPlatesResponse,
+      $$TinyPlatesCacheTableFilterComposer,
+      $$TinyPlatesCacheTableOrderingComposer,
+      $$TinyPlatesCacheTableAnnotationComposer,
+      $$TinyPlatesCacheTableCreateCompanionBuilder,
+      $$TinyPlatesCacheTableUpdateCompanionBuilder,
+      (
+        CachedTinyPlatesResponse,
+        BaseReferences<
+          _$AppDatabase,
+          $TinyPlatesCacheTable,
+          CachedTinyPlatesResponse
+        >,
+      ),
+      CachedTinyPlatesResponse,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -9733,4 +10253,6 @@ class $AppDatabaseManager {
       $$ProductCacheTableTableManager(_db, _db.productCache);
   $$ReceiptAliasesTableTableManager get receiptAliases =>
       $$ReceiptAliasesTableTableManager(_db, _db.receiptAliases);
+  $$TinyPlatesCacheTableTableManager get tinyPlatesCache =>
+      $$TinyPlatesCacheTableTableManager(_db, _db.tinyPlatesCache);
 }
