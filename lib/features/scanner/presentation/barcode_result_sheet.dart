@@ -107,8 +107,13 @@ class _Existing extends ConsumerWidget {
               child: FilledButton(
                 style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
                 onPressed: () {
+                  // `go`, not `push`: the scanner is on the root navigator
+                  // above the tab shell, and pushing a shell route from there
+                  // duplicates the shell's page key (Navigator asserts
+                  // `!keyReservation.contains(key)`). Back returns to Pantry.
+                  final router = GoRouter.of(context);
                   Navigator.pop(context);
-                  context.push('/pantry/item/${item.id}');
+                  router.go('/pantry/item/${item.id}');
                 },
                 child: const Text('View item'),
               ),

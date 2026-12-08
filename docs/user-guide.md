@@ -51,7 +51,7 @@ The built-in stores are Continente, Pingo Doce, Lidl, Mercadona and Auchan. Pric
 Open the scanner with the scan button on the Pantry tab. It has two modes, **Barcode** and **Receipt**.
 
 * **Barcode.** Scanning looks the product up on Open Food Facts (no key needed). For a known item you can
-  **Log price** or **View item**; for a new product, **Add to pantry**; for an unknown barcode, **Add manually**. Results are cached in SQLite, so repeat scans work offline.
+  **Log price** or **View item** (which closes the scanner and opens the item; Back returns to Pantry); for a new product, **Add to pantry**; for an unknown barcode, **Add manually**. Results are cached in SQLite, so repeat scans work offline.
 * **Receipt.** Use **Start Capture** (camera, with a front/back switch) or **From Gallery**, and **Add Photo** for
   further overlapping photos of a long receipt, then **Done**. The app reads the lines,
   matches them to your items and opens a **review screen** where you correct names, quantities, prices and
