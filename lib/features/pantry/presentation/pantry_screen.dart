@@ -6,7 +6,7 @@ import '../../../core/providers.dart';
 import '../../../core/theme/cornucopia_theme.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/common.dart'
-    show sectionIcon, pantrySections, CornucopiaPage, HeaderIconButton, EmptyState,
+    show sectionIcon, CornucopiaPage, HeaderIconButton, EmptyState,
          StatusPill, PillTone;
 import '../domain/pantry_models.dart';
 import 'item_form_sheet.dart';
@@ -269,7 +269,7 @@ class ProductTypeCard extends StatelessWidget {
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),
                         const SizedBox(width: 8),
-                        Text('· ${itemCount} item${itemCount == 1 ? '' : 's'}',
+                        Text('· ${itemCount} item${itemCount == 1 ? "" : "s"}',
                             style: Theme.of(context).textTheme.bodySmall),
                         const SizedBox(width: 8),
                         Text('· ${pt.pantrySection}',

@@ -104,7 +104,7 @@ class SettingsScreen extends ConsumerWidget {
                   title: Text('Region priority'),
                   subtitle: Text('Loading…'),
                 ),
-                error: (_, __) => ListTile(
+                error: (_, _) => ListTile(
                   leading: const Icon(Icons.public_outlined),
                   title: const Text('Region priority'),
                   subtitle: const Text('Error loading config'),
