@@ -2,12 +2,14 @@ import 'package:cornucopia/core/database/app_database.dart';
 import 'package:cornucopia/core/providers.dart';
 import 'package:cornucopia/core/theme/cornucopia_theme.dart';
 import 'package:cornucopia/features/scanner/data/receipt_parser.dart';
+import 'package:cornucopia/features/scanner/presentation/barcode_result_sheet.dart';
 import 'package:cornucopia/features/scanner/presentation/receipt_review_screen.dart';
 import 'package:cornucopia/features/settings/data/sample_data_service.dart';
 import 'package:cornucopia/main.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -264,5 +266,28 @@ void main() {
     final milk = await (db.select(db.items)..where((i) => i.name.equals('Whole Milk'))).getSingle();
     expect(await db.totalRemaining(milk.id), before + 2000);
     expect(await (db.select(db.items)..where((i) => i.name.equals('Deterg Loica'))).getSingleOrNull(), isNotNull);
+  });
+
+  // Regression: the scanner sits on the root navigator above the tab shell;
+  // pushing a shell route (/pantry/item/:id) from it duplicated the shell's
+  // page key and tripped Navigator's `!keyReservation.contains(key)`.
+  testWidgets('barcode sheet "View item" opens the item from a root route', (tester) async {
+    final oil = await (db.select(db.items)..where((i) => i.name.equals('Extra Virgin Olive Oil'))).getSingle();
+    await pumpApp(tester, '/pantry');
+    // /settings stands in for /scan: both are root-navigator routes, and the
+    // scanner needs a camera.
+    final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
+    router.push('/settings');
+    await settle(tester);
+    showModalBottomSheet<void>(
+      context: tester.element(find.byType(Scaffold).last),
+      isScrollControlled: true,
+      builder: (_) => BarcodeResultSheet(barcode: '0', existingItem: oil),
+    );
+    await settle(tester);
+    await tester.tap(find.text('View item'));
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Active Stock Batches (FIFO)'), findsOneWidget);
   });
 }
