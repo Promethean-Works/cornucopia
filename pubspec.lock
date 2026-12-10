@@ -495,10 +495,10 @@ packages:
     dependency: "direct main"
     description:
       name: flutter_edge_ai_litertlm
-      sha256: a6a9179998c78dfd7e334dda596ebe0d641c9d6f5874facf8e94d3248c269c3f
+      sha256: "4dddf70a61737fccef20c5a33e7b32ce48318579a13ea44ef0c36f13e0cbd5e1"
       url: "https://pub.dev"
     source: hosted
-    version: "1.22.1"
+    version: "1.23.1"
   flutter_launcher_icons:
     dependency: "direct dev"
     description:
@@ -872,10 +872,10 @@ packages:
     dependency: transitive
     description:
       name: litertlm_dart
-      sha256: c1a0e9912a2a4722cf4b02d471f85465d88b003470397e64137c82bd3c659c40
+      sha256: "1f4317e12b0fff63d00c15564990bccd1b18ed8a4fab64fda83b351e4753c320"
       url: "https://pub.dev"
     source: hosted
-    version: "0.20.0+3"
+    version: "0.20.1+1"
   logging:
     dependency: transitive
     description:
@@ -1237,10 +1237,10 @@ packages:
     dependency: "direct main"
     description:
       name: sqlite3
-      sha256: "1ae2e821614e7b69628ecb64273e8bc5401b14ab166ee7ea0035c35bb136cbd7"
+      sha256: "8efa54b108f59226dbbadde218c7949e87ebccbe29eb9fa69d3dede486cb1e7d"
       url: "https://pub.dev"
     source: hosted
-    version: "3.9.2"
+    version: "3.9.3"
   sqlite3_flutter_libs:
     dependency: transitive
     description:
