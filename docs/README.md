@@ -2,7 +2,7 @@
 
 Cornucopia is an offline-first smart pantry for Android and iOS. These pages describe how to use it, how it
 is built and how its data is stored and shared. The same content is published on the
-[project website](https://promethean-works.github.io/cornucopia/docs.html).
+[project website](https://cornucopia.prometheanforge.dev/docs.html).
 
 | Page | Read it to… |
 | --- | --- |

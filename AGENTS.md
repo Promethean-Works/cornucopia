@@ -1,6 +1,6 @@
 # Cornucopia
 
-Offline-first smart pantry app (Flutter, Android and iOS): FIFO inventory, recipe matcher, barcode and receipt scanner, price comparison, shopping list. Riverpod 3, go_router, Drift/SQLite. No cloud, no accounts, no API keys. Public repo: `github.com/Promethean-Works/cornucopia`. Instructions for every coding agent; loaded each session, so keep it short and read deeper docs only when the task needs them.
+Offline-first smart pantry app (Flutter, Android and iOS): FIFO inventory, recipe matcher, barcode and receipt scanner, price comparison, shopping list. Riverpod 3, go_router, Drift/SQLite. No cloud, no accounts, no API keys. Public repo: `github.com/PrometheanForgeStudio/cornucopia`. Instructions for every coding agent; loaded each session, so keep it short and read deeper docs only when the task needs them.
 
 Layout: `lib/core/` (theme, router, providers, Drift database), `lib/features/{pantry,recipes,shopping,scanner,ledger,settings}/` each with `data/`, `domain/`, `presentation/`; `test/`, `integration_test/`, `docs/`, `site/` (static website).
 

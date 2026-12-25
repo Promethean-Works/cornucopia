@@ -147,7 +147,7 @@ abstract final class CornucopiaTheme {
   }
 }
 
-/// Headings use the shared Promethean Works serif; body text stays default.
+/// Headings use the shared Promethean Forge serif; body text stays default.
 TextTheme _withHeadingFont(TextTheme t) {
   TextStyle? h(TextStyle? x) =>
       x?.copyWith(fontFamily: 'LibreBaskerville', fontWeight: FontWeight.w700);

@@ -1,6 +1,6 @@
 # Cornucopia website
 
-Static site (plain HTML and CSS, no build step), styled like the shared Promethean Works sites (Libre Baskerville headings, Greek meander dividers).
+Static site (plain HTML and CSS, no build step), styled like the shared Promethean Forge sites (Libre Baskerville headings, Greek meander dividers).
 
 | File | Purpose |
 | --- | --- |
@@ -13,4 +13,4 @@ Static site (plain HTML and CSS, no build step), styled like the shared Promethe
 Preview it with `python3 -m http.server 8423` in this folder, then open <http://localhost:8423>.
 
 `docs.html` mirrors the Markdown pages in [`../docs/`](../docs/README.md). When you change one, update the other.
-The site is published to GitHub Pages by `.github/workflows/pages.yml` when `site/**` changes on `main`.
+Cloudflare Pages publishes the site on every push to `main`.

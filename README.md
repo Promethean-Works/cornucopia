@@ -1,8 +1,8 @@
 # Cornucopia
 
-[![CI](https://github.com/Promethean-Works/cornucopia/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Promethean-Works/cornucopia/actions/workflows/ci.yml) [![Pages](https://github.com/Promethean-Works/cornucopia/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/Promethean-Works/cornucopia/actions/workflows/pages.yml) [![License: Apache-2.0](https://img.shields.io/github/license/Promethean-Works/cornucopia)](LICENSE) [![GitHub stars](https://img.shields.io/github/stars/Promethean-Works/cornucopia?style=social)](https://github.com/Promethean-Works/cornucopia/stargazers)
+[![CI](https://github.com/PrometheanForgeStudio/cornucopia/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/PrometheanForgeStudio/cornucopia/actions/workflows/ci.yml) [![License: Apache-2.0](https://img.shields.io/github/license/PrometheanForgeStudio/cornucopia)](LICENSE) [![GitHub stars](https://img.shields.io/github/stars/PrometheanForgeStudio/cornucopia?style=social)](https://github.com/PrometheanForgeStudio/cornucopia/stargazers)
 
-⭐ **Like it? [Star Cornucopia on GitHub](https://github.com/Promethean-Works/cornucopia).** It helps other people find the project.
+⭐ **Like it? [Star Cornucopia on GitHub](https://github.com/PrometheanForgeStudio/cornucopia).** It helps other people find the project.
 
 
 
@@ -14,7 +14,7 @@ Licensed under the [Apache License 2.0](LICENSE).
 
 ## Documentation
 
-Full docs are in [`docs/`](docs/README.md) and on the [project website](https://promethean-works.github.io/cornucopia/docs.html):
+Full docs are in [`docs/`](docs/README.md) and on the [project website](https://cornucopia.prometheanforge.dev/docs.html):
 
 * [User guide](docs/user-guide.md)
 * [Architecture](docs/architecture.md)
