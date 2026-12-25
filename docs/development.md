@@ -74,7 +74,7 @@ The site in `site/` is plain HTML and CSS with no build step. Preview it:
 cd site && python3 -m http.server 8423
 ```
 
-`.github/workflows/pages.yml` publishes `site/` to GitHub Pages when `site/**` changes on `main`. When you
+Cloudflare Pages publishes `site/` on every push to `main`. When you
 change a page in `docs/`, update the matching section of `site/docs.html`.
 
 ## Conventions

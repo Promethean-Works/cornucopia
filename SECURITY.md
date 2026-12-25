@@ -4,7 +4,7 @@
 
 **Please don't open public issues for security problems.**
 
-Report privately through GitHub: [**Report a vulnerability**](https://github.com/Promethean-Works/cornucopia/security/advisories/new). Include:
+Report privately through GitHub: [**Report a vulnerability**](https://github.com/PrometheanForgeStudio/cornucopia/security/advisories/new). Include:
 
 - the affected version or commit;
 - steps to reproduce, or a proof of concept;
