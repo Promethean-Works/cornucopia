@@ -178,7 +178,7 @@ class _BatchesCard extends ConsumerWidget {
             title: Text(
               'Batch ${i + 1}: ${formatQty(batches[i].remainingQty, item.baseUnit)} remaining'
               ' · ${batches[i].expiresAt == null ? 'No expiry' : _expiryLabel(batches[i].expiresAt!)}'
-              ' · ${formatEur(batches[i].pricePaid)}',
+              '${batches[i].pricePaid > 0 ? ' · ${formatEur(batches[i].pricePaid)}' : ''}',
             ),
           ),
         Padding(
@@ -232,12 +232,16 @@ class _BatchesCard extends ConsumerWidget {
     final qtyC = TextEditingController();
     final priceC = TextEditingController();
     DateTime? expires;
+    String? qtyError;
+    String? priceError;
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => DisposeOnUnmount(
         notifiers: [qtyC, priceC],
         child: StatefulBuilder(
           builder: (context, setState) => AlertDialog(
+            // The keyboard leaves little height on small phones.
+            scrollable: true,
             title: const Text('Add stock'),
             content: Column(
               mainAxisSize: MainAxisSize.min,
@@ -250,6 +254,7 @@ class _BatchesCard extends ConsumerWidget {
                   ),
                   decoration: InputDecoration(
                     labelText: 'Quantity (${item.baseUnit.label})',
+                    errorText: qtyError,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -258,9 +263,10 @@ class _BatchesCard extends ConsumerWidget {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Price paid',
                     prefixText: '€ ',
+                    errorText: priceError,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -283,7 +289,23 @@ class _BatchesCard extends ConsumerWidget {
               ),
               FilledButton(
                 style: FilledButton.styleFrom(minimumSize: const Size(88, 40)),
-                onPressed: () => Navigator.pop(context, true),
+                onPressed: () {
+                  final qty = parseDecimal(qtyC.text);
+                  final price = parseDecimal(priceC.text);
+                  setState(() {
+                    qtyError = qty == null || qty <= 0
+                        ? 'Enter a positive number'
+                        : null;
+                    priceError =
+                        priceC.text.trim().isNotEmpty &&
+                            (price == null || price < 0)
+                        ? 'Invalid price'
+                        : null;
+                  });
+                  if (qtyError == null && priceError == null) {
+                    Navigator.pop(context, true);
+                  }
+                },
                 child: const Text('Add'),
               ),
             ],
@@ -436,85 +458,89 @@ class _LogStorePriceSheetState extends ConsumerState<LogStorePriceSheet> {
         20,
         24 + MediaQuery.viewInsetsOf(context).bottom,
       ),
-      child: Form(
-        key: _form,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Log store price',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<int>(
-              initialValue: _storeId,
-              decoration: const InputDecoration(labelText: 'Supermarket'),
-              items: [
-                for (final s in stores)
-                  DropdownMenuItem(value: s.id, child: Text(s.displayName)),
-              ],
-              validator: (v) => v == null ? 'Choose a store' : null,
-              onChanged: (v) => setState(() => _storeId = v),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _pack,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: InputDecoration(labelText: 'Pack size ($unit)'),
-                    validator: number,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextFormField(
-                    controller: _price,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: const InputDecoration(
-                      labelText: 'Price',
-                      prefixText: '€ ',
-                    ),
-                    validator: number,
-                  ),
-                ),
-              ],
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Promotional price'),
-              value: _promo,
-              onChanged: (v) => setState(() => _promo = v),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () async {
-                  if (!_form.currentState!.validate()) return;
-                  await ref
-                      .read(pantryRepositoryProvider)
-                      .logStorePrice(
-                        itemId: widget.item.id,
-                        supermarketId: _storeId!,
-                        packQty: parseDecimal(_pack.text)!,
-                        pricePaid: parseDecimal(_price.text)!,
-                        baseUnit: widget.item.baseUnit,
-                        isPromo: _promo,
-                        barcode: widget.item.barcode,
-                      );
-                  if (context.mounted) Navigator.pop(context);
-                },
-                child: const Text('Save price'),
+      child: SingleChildScrollView(
+        child: Form(
+          key: _form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Log store price',
+                style: Theme.of(context).textTheme.titleLarge,
               ),
-            ),
-          ],
+              const SizedBox(height: 16),
+              DropdownButtonFormField<int>(
+                initialValue: _storeId,
+                decoration: const InputDecoration(labelText: 'Supermarket'),
+                items: [
+                  for (final s in stores)
+                    DropdownMenuItem(value: s.id, child: Text(s.displayName)),
+                ],
+                validator: (v) => v == null ? 'Choose a store' : null,
+                onChanged: (v) => setState(() => _storeId = v),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _pack,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: 'Pack size ($unit)',
+                      ),
+                      validator: number,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _price,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Price',
+                        prefixText: '€ ',
+                      ),
+                      validator: number,
+                    ),
+                  ),
+                ],
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Promotional price'),
+                value: _promo,
+                onChanged: (v) => setState(() => _promo = v),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () async {
+                    if (!_form.currentState!.validate()) return;
+                    await ref
+                        .read(pantryRepositoryProvider)
+                        .logStorePrice(
+                          itemId: widget.item.id,
+                          supermarketId: _storeId!,
+                          packQty: parseDecimal(_pack.text)!,
+                          pricePaid: parseDecimal(_price.text)!,
+                          baseUnit: widget.item.baseUnit,
+                          isPromo: _promo,
+                          barcode: widget.item.barcode,
+                        );
+                    if (context.mounted) Navigator.pop(context);
+                  },
+                  child: const Text('Save price'),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -546,8 +572,10 @@ class _RestockCardState extends ConsumerState<_RestockCard> {
 
   Future<void> _save({bool? autoRestock}) async {
     final min = parseDecimal(_min.text);
-    final restock = parseDecimal(_restock.text);
-    if (min == null || restock == null || min < 0 || restock <= 0) return;
+    var restock = parseDecimal(_restock.text);
+    if (min == null || restock == null || min < 0 || restock < 0) return;
+    // Items saved with "Restock by 0" would otherwise never accept the switch.
+    if (restock == 0) _restock.text = formatQtyNumber(restock = 1);
     await ref
         .read(pantryRepositoryProvider)
         .updateItem(

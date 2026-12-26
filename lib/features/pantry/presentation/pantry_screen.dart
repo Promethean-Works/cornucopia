@@ -64,7 +64,11 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
                       },
                     )
                     .toList();
-                return _buildPantryList(visible, isGrouped: true);
+                return _buildPantryList(
+                  visible,
+                  isGrouped: true,
+                  pantryEmpty: all.isEmpty,
+                );
               },
             )
           : itemEntries.when(
@@ -80,13 +84,21 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
                       },
                     )
                     .toList();
-                return _buildPantryList(visible, isGrouped: false);
+                return _buildPantryList(
+                  visible,
+                  isGrouped: false,
+                  pantryEmpty: all.isEmpty,
+                );
               },
             ),
     );
   }
 
-  Widget _buildPantryList(List entries, {required bool isGrouped}) {
+  Widget _buildPantryList(
+    List entries, {
+    required bool isGrouped,
+    required bool pantryEmpty,
+  }) {
     return Column(
       children: [
         SizedBox(
@@ -122,10 +134,10 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
           child: entries.isEmpty
               ? EmptyState(
                   icon: Icons.shelves,
-                  title: entries is List<PantryEntry> && entries.isEmpty
+                  title: pantryEmpty
                       ? 'Your pantry is empty'
                       : 'Nothing matches this filter',
-                  message: entries is List<PantryEntry> && entries.isEmpty
+                  message: pantryEmpty
                       ? 'Scan a barcode or receipt, add an item by hand, or load sample data from Settings.'
                       : null,
                 )
@@ -196,13 +208,7 @@ class PantryCard extends StatelessWidget {
                       children: [
                         if (days != null)
                           StatusPill(
-                            days < 0
-                                ? 'Expired'
-                                : days == 0
-                                ? 'Expires today'
-                                : days == 1
-                                ? 'Expires tomorrow'
-                                : '${days}d left',
+                            expiryLabel(days),
                             tone: days <= 1
                                 ? PillTone.terracotta
                                 : PillTone.sage,
@@ -238,18 +244,18 @@ class ProductTypeCard extends StatelessWidget {
     final pt = entry.productType;
     final days = entry.daysLeft;
     final itemCount = entry.items.length;
-    final scheme = Theme.of(context).colorScheme;
 
     return Card(
       child: InkWell(
-        onTap: () {
-          // Could expand to show items within this product type
-        },
+        onTap: () => _showItems(context),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              Icon(sectionIcon(pt.pantrySection), color: scheme.primary),
+              Icon(
+                sectionIcon(pt.pantrySection),
+                color: CornucopiaColors.primary,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -262,46 +268,49 @@ class ProductTypeCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Text(
-                          formatQty(entry.totalQty, pt.baseUnit),
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                        const SizedBox(width: 8),
-                        Text('· $itemCount item${itemCount == 1 ? "" : "s"}',
-                            style: Theme.of(context).textTheme.bodySmall),
-                        const SizedBox(width: 8),
-                        Text('· ${pt.pantrySection}',
-                            style: Theme.of(context).textTheme.bodySmall),
-                      ],
+                    Text(
+                      '${formatQty(entry.totalQty, pt.baseUnit)} · '
+                      '$itemCount item${itemCount == 1 ? "" : "s"} · '
+                      '${pt.pantrySection}',
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
+                    if (days != null) ...[
+                      const SizedBox(height: 8),
+                      StatusPill(
+                        expiryLabel(days),
+                        tone: days <= 1 ? PillTone.terracotta : PillTone.sage,
+                      ),
+                    ],
                   ],
                 ),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  if (days != null)
-                    Chip(
-                      label: Text('$days days left'),
-                      backgroundColor: days <= 1
-                          ? scheme.errorContainer
-                          : days <= 3
-                              ? scheme.tertiaryContainer
-                              : scheme.secondaryContainer,
-                      labelStyle: TextStyle(
-                        color: days <= 1
-                            ? scheme.onErrorContainer
-                            : days <= 3
-                                ? scheme.onTertiaryContainer
-                                : scheme.onSecondaryContainer,
-                      ),
-                    ),
-                ],
-              ),
+              const Icon(Icons.chevron_right, color: CornucopiaColors.mutedInk),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showItems(BuildContext context) {
+    final router = GoRouter.of(context);
+    return showModalBottomSheet<void>(
+      context: context,
+      builder: (sheet) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final e in entry.items)
+              ListTile(
+                title: Text(e.item.name),
+                subtitle: Text(formatQty(e.totalQty, e.item.baseUnit)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  router.push('/pantry/item/${e.item.id}');
+                },
+              ),
+          ],
         ),
       ),
     );

@@ -116,6 +116,14 @@ class LedgerRepository {
 
   static double _round(double v) => (v * 100).roundToDouble() / 100;
 
+  /// Whether any purchase, however old, still has to be exported.
+  Stream<bool> watchHasUnexported() =>
+      (_db.select(_db.purchaseLogs)
+            ..where((l) => l.financeExported.equals(false))
+            ..limit(1))
+          .watch()
+          .map((rows) => rows.isNotEmpty);
+
   Future<void> markExported(Iterable<int> ids) =>
       (_db.update(_db.purchaseLogs)..where((l) => l.id.isIn(ids))).write(
         const PurchaseLogsCompanion(financeExported: Value(true)),

@@ -100,11 +100,13 @@ class BackupService {
     String? target,
   }) async {
     target ??= await AppDatabase.defaultPath();
+    // Copy beside the database first, so a failed copy leaves it untouched.
+    final copy = await File(backupPath).copy('$target.restore');
     for (final suffix in ['-wal', '-shm']) {
       final side = File('$target$suffix');
       if (await side.exists()) await side.delete();
     }
-    await File(backupPath).copy(target);
+    await copy.rename(target);
   }
 
   // ---- Price packs ------------------------------------------------------------

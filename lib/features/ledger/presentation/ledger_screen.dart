@@ -22,17 +22,16 @@ class LedgerScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final spending = ref.watch(monthlySpendingProvider);
     final recent = ref.watch(recentLedgerProvider);
-    final pending =
-        recent.value?.where((e) => !e.log.financeExported).length ?? 0;
+    final pending = ref.watch(hasUnexportedProvider).value ?? false;
 
     return CornucopiaPage(
       title: 'Pantry Ledger',
       subtitle: Align(
         alignment: Alignment.centerLeft,
         child: StatusPill(
-          pending == 0 ? 'All exported' : 'Finance Sync Ready',
+          pending ? 'Finance Sync Ready' : 'All exported',
           tone: PillTone.sage,
-          icon: pending == 0 ? Icons.check : Icons.sync,
+          icon: pending ? Icons.sync : Icons.check,
         ),
       ),
       actions: [
@@ -51,16 +50,20 @@ class LedgerScreen extends ConsumerWidget {
             icon: const Icon(Icons.ios_share),
             label: const Text('Export JSON for Finance App'),
             onPressed: () async {
-              final n = await ref
-                  .read(financeExportServiceProvider)
-                  .exportPending();
-              if (!context.mounted) return;
-              showSnack(
-                context,
-                n == 0
-                    ? 'Nothing new to export.'
-                    : 'Exported $n purchase${n == 1 ? '' : 's'}.',
-              );
+              try {
+                final n = await ref
+                    .read(financeExportServiceProvider)
+                    .exportPending();
+                if (!context.mounted) return;
+                showSnack(
+                  context,
+                  n == 0
+                      ? 'Nothing new to export.'
+                      : 'Exported $n purchase${n == 1 ? '' : 's'}.',
+                );
+              } catch (e) {
+                if (context.mounted) showSnack(context, 'Export failed: $e');
+              }
             },
           ),
           const SizedBox(height: 24),

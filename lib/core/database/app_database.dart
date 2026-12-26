@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:path/path.dart' as p;
@@ -92,6 +94,8 @@ class AppDatabase extends _$AppDatabase {
         },
       );
 
+  int _computedStreams = 0;
+
   // -------------------------------------------------------------------------
   // Reactive helper
   // -------------------------------------------------------------------------
@@ -100,13 +104,18 @@ class AppDatabase extends _$AppDatabase {
   ///
   /// Lets repositories build rich aggregate streams in plain Dart on top of
   /// Drift's own table-update tracking.
+  ///
+  /// Drift shares one stream between queries with the same SQL and variables,
+  /// including its watched tables, so every call binds a number of its own.
   Stream<T> watchComputed<T>(
     Set<ResultSetImplementation<dynamic, dynamic>> tables,
     Future<T> Function() compute,
   ) {
-    return customSelect('SELECT 1', readsFrom: tables)
-        .watch()
-        .asyncMap((_) => compute());
+    return customSelect(
+      'SELECT ?',
+      variables: [Variable.withInt(_computedStreams++)],
+      readsFrom: tables,
+    ).watch().asyncMap((_) => compute());
   }
 
   // -------------------------------------------------------------------------
@@ -164,13 +173,19 @@ class AppDatabase extends _$AppDatabase {
     final unit = await cheapestUnitPrice(itemId);
     final estimate = unit == null ? null : unit * qty;
 
-    final existing = await (select(shoppingListItems)
-          ..where((s) =>
-              s.itemId.equals(itemId) &
-              s.isChecked.equals(false) &
-              s.source.equals(source.value) &
-              (recipeId == null ? s.recipeId.isNull() : s.recipeId.equals(recipeId))))
-        .getSingleOrNull();
+    final existing =
+        await (select(shoppingListItems)
+              ..where(
+                (s) =>
+                    s.itemId.equals(itemId) &
+                    s.isChecked.equals(false) &
+                    s.source.equals(source.value) &
+                    (recipeId == null
+                        ? s.recipeId.isNull()
+                        : s.recipeId.equals(recipeId)),
+              )
+              ..limit(1))
+            .getSingleOrNull();
 
     if (existing != null) {
       await (update(shoppingListItems)..where((s) => s.id.equals(existing.id)))
@@ -195,14 +210,40 @@ class AppDatabase extends _$AppDatabase {
     final item = await (select(items)..where((i) => i.id.equals(itemId))).getSingleOrNull();
     if (item == null) return;
     if (await totalRemaining(itemId) >= item.minStockQty) {
-      await (delete(shoppingListItems)
-            ..where((s) =>
+      await _deleteUncheckedAutoRestock(itemId);
+    }
+  }
+
+  /// Queues an auto-restock entry if [itemId] is below its minimum and has the
+  /// rule switched on; drops the unchecked one when the rule no longer applies.
+  Future<void> syncAutoRestock(int itemId) async {
+    final item = await (select(
+      items,
+    )..where((i) => i.id.equals(itemId))).getSingleOrNull();
+    if (item == null) return;
+    if (!item.autoRestock) {
+      await _deleteUncheckedAutoRestock(itemId);
+      return;
+    }
+    final remaining = await totalRemaining(itemId);
+    if (remaining >= item.minStockQty) {
+      await _deleteUncheckedAutoRestock(itemId);
+      return;
+    }
+    await upsertShoppingEntry(
+      itemId: itemId,
+      qty: math.max(item.minStockQty - remaining, item.defaultRestockQty),
+      source: ListSource.lowStockAuto,
+    );
+  }
+
+  Future<void> _deleteUncheckedAutoRestock(int itemId) =>
+      (delete(shoppingListItems)..where(
+            (s) =>
                 s.itemId.equals(itemId) &
                 s.isChecked.equals(false) &
                 s.source.equals(ListSource.lowStockAuto.value)))
           .go();
-    }
-  }
 
   Future<void> recordPriceObservation({
     required int itemId,

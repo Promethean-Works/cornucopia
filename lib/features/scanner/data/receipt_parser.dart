@@ -232,7 +232,9 @@ class ReceiptParser {
   DateTime? _safeDate(int y, int m, int d) {
     if (m < 1 || m > 12 || d < 1 || d > 31 || y < 2000 || y > 2100) return null;
     final date = DateTime(y, m, d);
-    return date.month == m ? date : null;
+    // A later date is a return-by or expiry date, not when it was bought.
+    final latest = DateTime.now().add(const Duration(days: 1));
+    return date.month == m && date.isBefore(latest) ? date : null;
   }
 
   /// Every amount on a row that says "total" (not "subtotal").

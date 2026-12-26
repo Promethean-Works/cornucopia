@@ -14,7 +14,8 @@ price and an expiry badge.
 * **Batches are FIFO.** Every purchase creates a batch with its own quantity, price and expiry date.
   Consuming stock, or cooking a recipe, always draws from the batch that expires first.
 * **Stock rules.** Set a minimum stock quantity and turn on *auto-restock*; when stock falls below the
-  minimum the item is added to the shopping list with its default restock quantity.
+  minimum the item is added to the shopping list with its default restock quantity. This also happens as soon as
+  you save an item or change its rules while it is already below the minimum.
 * **Quantities** accept `,` or `.` as the decimal separator.
 
 ## Recipes
@@ -79,9 +80,9 @@ The Ledger tab shows a monthly donut chart of spending by finance category, a **
 | --- | --- |
 | Export JSON for Finance App | Shares pending purchases as a versioned ledger file, then marks them exported |
 | Export / Import price pack | Shares or merges normalised supermarket prices; imports are idempotent |
-| Export database backup | Shares a full SQLite copy of your data |
+| Export database backup | Shares an SQLite copy of your data (recipe photos are not included) |
 | Restore from backup | **Replaces all current data** with a backup file |
-| Load sample data | Adds demo items, prices and recipes without touching existing items |
+| Load sample data | Adds demo items, prices and recipes without touching existing items; only once |
 | Online recipes | Adds or removes your Tiny Plates API key, tests it, and shows today's requests from this device |
 
 File formats are described in [Data formats](data-formats.md).

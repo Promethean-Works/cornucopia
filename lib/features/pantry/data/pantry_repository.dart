@@ -20,9 +20,7 @@ class PantryRepository {
     required String pantrySection,
     required BaseUnit baseUnit,
   }) async {
-    final existing = await (_db.select(
-      _db.productTypes,
-    )..where((pt) => pt.name.equals(name.trim()))).getSingleOrNull();
+    final existing = await findProductTypeByName(name);
     if (existing != null) return existing.id;
     return _db
         .into(_db.productTypes)
@@ -43,10 +41,15 @@ class PantryRepository {
     _db.productTypes,
   )..orderBy([(pt) => OrderingTerm.asc(pt.name)])).watch();
 
-  Future<ProductType?> findProductTypeByName(String name) =>
-      (_db.select(_db.productTypes)
-            ..where((pt) => pt.name.lower().equals(name.trim().toLowerCase())))
-          .getSingleOrNull();
+  // Names are compared in Dart: SQLite's lower() only folds ASCII, so "Água"
+  // never matched itself.
+  Future<ProductType?> findProductTypeByName(String name) async {
+    final wanted = name.trim().toLowerCase();
+    return (await allProductTypes())
+        .where((pt) => pt.name.toLowerCase() == wanted)
+        .firstOrNull;
+  }
+
   Future<ProductType?> findProductTypeById(int id) => (_db.select(
     _db.productTypes,
   )..where((pt) => pt.id.equals(id))).getSingleOrNull();
@@ -120,7 +123,7 @@ class PantryRepository {
                 item: item,
                 totalQty: live.fold<double>(0, (s, b) => s + b.remainingQty),
                 nextExpiry: expiries.isEmpty ? null : expiries.first,
-                latestPrice: mine.isEmpty ? null : mine.first.pricePaid,
+                latestPrice: _latestPrice(mine),
                 now: now,
               );
             }(),
@@ -156,35 +159,28 @@ class PantryRepository {
             item: item,
             totalQty: live.fold<double>(0, (s, b) => s + b.remainingQty),
             nextExpiry: expiries.isEmpty ? null : expiries.first,
-            latestPrice: mine.isEmpty ? null : mine.first.pricePaid,
+            latestPrice: _latestPrice(mine),
             now: now,
           );
         }
 
-        // Group by product type
-        final Map<int, List<PantryEntry>> byProductType = {};
-        final List<PantryEntry> ungrouped = [];
-
+        // Group by product type and unit: grams and millilitres cannot be
+        // added together. Items without a type go under "Other".
+        final groups = <(int, BaseUnit), List<PantryEntry>>{};
         for (final entry in entriesByItem.values) {
           final ptId = entry.item.productTypeId;
-          if (ptId != null && productTypeMap.containsKey(ptId)) {
-            byProductType.putIfAbsent(ptId, () => []).add(entry);
-          } else {
-            ungrouped.add(entry);
-          }
+          final key = (
+            ptId != null && productTypeMap.containsKey(ptId) ? ptId : -1,
+            entry.item.baseUnit,
+          );
+          groups.putIfAbsent(key, () => []).add(entry);
         }
 
-        // Build product type entries
         final List<ProductTypeEntry> result = [];
-
-        for (final entry in byProductType.entries) {
-          final ptId = entry.key;
-          final itemEntries = entry.value;
-          final pt = productTypeMap[ptId]!;
-          final totalQty = itemEntries.fold<double>(
-            0,
-            (s, e) => s + e.totalQty,
-          );
+        for (final group in groups.entries) {
+          final (ptId, unit) = group.key;
+          final itemEntries = group.value;
+          final pt = productTypeMap[ptId];
           final expiries =
               itemEntries
                   .map((e) => e.nextExpiry)
@@ -193,34 +189,18 @@ class PantryRepository {
                 ..sort();
           result.add(
             ProductTypeEntry(
-              productType: pt,
-              totalQty: totalQty,
+              productType:
+                  pt?.copyWith(baseUnit: unit) ??
+                  ProductType(
+                    id: -1,
+                    name: 'Other',
+                    pantrySection: 'Pantry',
+                    baseUnit: unit,
+                    createdAt: now,
+                  ),
+              totalQty: itemEntries.fold<double>(0, (s, e) => s + e.totalQty),
               nextExpiry: expiries.isEmpty ? null : expiries.first,
               items: itemEntries,
-              now: now,
-            ),
-          );
-        }
-
-        // Add ungrouped items as "Other" pseudo-type
-        if (ungrouped.isNotEmpty) {
-          final totalQty = ungrouped.fold<double>(0, (s, e) => s + e.totalQty);
-          final expiries =
-              ungrouped.map((e) => e.nextExpiry).whereType<DateTime>().toList()
-                ..sort();
-          // Create a synthetic product type for ungrouped items
-          result.add(
-            ProductTypeEntry(
-              productType: ProductType(
-                id: -1,
-                name: 'Other',
-                pantrySection: 'Pantry',
-                baseUnit: BaseUnit.pcs,
-                createdAt: DateTime.now(),
-              ),
-              totalQty: totalQty,
-              nextExpiry: expiries.isEmpty ? null : expiries.first,
-              items: ungrouped,
               now: now,
             ),
           );
@@ -230,6 +210,10 @@ class PantryRepository {
         result.sort((a, b) => a.productType.name.compareTo(b.productType.name));
         return result;
       });
+
+  /// Price of the newest batch that has one; €0 means none was entered.
+  static double? _latestPrice(List<StockBatch> newestFirst) =>
+      newestFirst.where((b) => b.pricePaid > 0).firstOrNull?.pricePaid;
 
   Stream<Item?> watchItem(int id) => (_db.select(
     _db.items,
@@ -278,10 +262,12 @@ class PantryRepository {
     _db.items,
   )..where((i) => i.barcode.equals(barcode))).getSingleOrNull();
 
-  Future<Item?> findByName(String name) =>
-      (_db.select(_db.items)
-            ..where((i) => i.name.lower().equals(name.trim().toLowerCase())))
-          .getSingleOrNull();
+  Future<Item?> findByName(String name) async {
+    final wanted = name.trim().toLowerCase();
+    return (await allItems())
+        .where((i) => i.name.toLowerCase() == wanted)
+        .firstOrNull;
+  }
 
   Future<List<Item>> allItems() =>
       (_db.select(_db.items)..orderBy([(i) => OrderingTerm.asc(i.name)])).get();
@@ -356,7 +342,21 @@ class PantryRepository {
         ),
       );
 
-  Future<void> updateItem(Item item) => _db.update(_db.items).replace(item);
+  /// Saves [item], re-checking the shopping list when its restock rules change.
+  Future<void> updateItem(Item item) => _db.transaction(() async {
+    final before = await (_db.select(
+      _db.items,
+    )..where((i) => i.id.equals(item.id))).getSingleOrNull();
+    await _db.update(_db.items).replace(item);
+    if (before != null &&
+        (before.autoRestock != item.autoRestock ||
+            before.minStockQty != item.minStockQty ||
+            before.defaultRestockQty != item.defaultRestockQty)) {
+      await _db.syncAutoRestock(item.id);
+    }
+  });
+
+  Future<void> syncAutoRestock(int itemId) => _db.syncAutoRestock(itemId);
 
   Future<void> deleteItem(int id) =>
       (_db.delete(_db.items)..where((i) => i.id.equals(id))).go();
@@ -462,21 +462,7 @@ class PantryRepository {
           );
           remaining -= take;
         }
-        final item = await (_db.select(
-          _db.items,
-        )..where((i) => i.id.equals(itemId))).getSingle();
-        final totalRemaining = await _db.totalRemaining(itemId);
-        if (item.autoRestock && totalRemaining < item.minStockQty) {
-          final deficit = math.max(
-            item.minStockQty - totalRemaining,
-            item.defaultRestockQty,
-          );
-          await _db.upsertShoppingEntry(
-            itemId: itemId,
-            qty: deficit,
-            source: ListSource.lowStockAuto,
-          );
-        }
+        await _db.syncAutoRestock(itemId);
         return qty - math.max(remaining, 0);
       });
 }

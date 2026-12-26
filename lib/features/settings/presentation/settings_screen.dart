@@ -65,7 +65,7 @@ class SettingsScreen extends ConsumerWidget {
           ListTile(
             leading: const Icon(Icons.save_alt),
             title: const Text('Export database backup'),
-            subtitle: const Text('Full SQLite copy of all your data'),
+            subtitle: const Text('Your data, without recipe photos'),
             onTap: () => _run(context, () async {
               await ref.read(backupServiceProvider).exportDatabase();
               return null;
@@ -83,8 +83,10 @@ class SettingsScreen extends ConsumerWidget {
             title: const Text('Load sample data'),
             subtitle: const Text('Adds demo items, prices and recipes'),
             onTap: () => _run(context, () async {
-              await ref.read(sampleDataServiceProvider).load();
-              return 'Sample data loaded.';
+              final added = await ref.read(sampleDataServiceProvider).load();
+              return added
+                  ? 'Sample data loaded.'
+                  : 'Sample data is already loaded.';
             }),
           ),
           const _Header('Open Food Facts'),
@@ -186,11 +188,21 @@ class SettingsScreen extends ConsumerWidget {
     // Close the live DB, swap the file, then reopen via a fresh provider state.
     final db = ref.read(databaseProvider);
     await db.close();
-    await BackupService.replaceDatabaseFile(path);
-    ref.read(databaseReopenProvider.notifier).bump();
+    Object? error;
+    try {
+      await BackupService.replaceDatabaseFile(path);
+    } catch (e) {
+      error = e;
+    } finally {
+      // Reopen whatever happened; a closed database breaks every screen.
+      ref.read(databaseReopenProvider.notifier).bump();
+    }
     if (context.mounted) {
       context.go('/pantry');
-      showSnack(context, 'Backup restored.');
+      showSnack(
+        context,
+        error == null ? 'Backup restored.' : 'Could not restore: $error',
+      );
     }
   }
 }
@@ -228,7 +240,6 @@ Future<void> _showRegionPicker(
             ],
             onReorderItem: (int oldIndex, int newIndex) {
               setState(() {
-                if (oldIndex < newIndex) newIndex--;
                 final item = regions.removeAt(oldIndex);
                 regions.insert(newIndex, item);
               });

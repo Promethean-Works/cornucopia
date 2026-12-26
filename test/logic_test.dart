@@ -6,6 +6,11 @@ import 'package:cornucopia/features/ledger/data/finance_export_service.dart';
 import 'package:cornucopia/features/ledger/data/ledger_repository.dart';
 import 'package:cornucopia/features/pantry/data/pantry_repository.dart';
 import 'package:cornucopia/features/recipes/data/recipe_repository.dart';
+import 'package:cornucopia/features/scanner/data/multi_open_food_facts_service.dart';
+import 'package:cornucopia/features/scanner/data/off_models.dart';
+import 'package:cornucopia/features/scanner/data/open_food_facts_config.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:cornucopia/features/scanner/data/receipt_ocr_service.dart';
 import 'package:cornucopia/features/scanner/data/receipt_parser.dart';
 import 'package:cornucopia/features/settings/data/backup_service.dart';
@@ -315,6 +320,105 @@ void main() {
         expect(await db.totalRemaining(mush), 0);
       },
     );
+  });
+
+  test(
+    'a failed product lookup is not reported as an unknown barcode',
+    () async {
+      for (final client in [
+        MockClient((_) async => throw http.ClientException('offline')),
+        MockClient((_) async => http.Response('<html>', 200)),
+      ]) {
+        final off = MultiOpenFoodFactsService(
+          db,
+          OpenFoodFactsConfig.defaultConfig,
+          client: client,
+        );
+        await expectLater(
+          off.lookup('5601234567890'),
+          throwsA(isA<OffNetworkException>()),
+        );
+      }
+    },
+  );
+
+  test('a date in the future is not taken as the purchase date', () {
+    final parsed = ReceiptParser(
+      supermarkets: const [],
+      candidates: const [],
+    ).parse(['Return by 31/12/2099', 'MILK 1,00']);
+    expect(parsed.date, isNull);
+  });
+
+  test('accented names match whatever their case', () async {
+    await pantry.addItem(
+      name: 'Água',
+      pantrySection: 'Pantry',
+      financeCategory: FinanceCategory.groceriesBeverages,
+      baseUnit: BaseUnit.ml,
+    );
+    expect((await pantry.findByName('água'))?.name, 'Água');
+  });
+
+  group('shopping list', () {
+    Future<List<ShoppingListItem>> rows() =>
+        db.select(db.shoppingListItems).get();
+
+    // All computed streams run `SELECT ?`; Drift used to hand the second one
+    // the first one's stream, so the list never refreshed once Pantry was open.
+    test('refreshes while another screen is already watching', () async {
+      final id = await milk();
+      Future<void> wait() =>
+          Future<void>.delayed(const Duration(milliseconds: 50));
+      final pantrySub = pantry.watchPantry().listen((_) {});
+      await wait();
+      CartComparison? cart;
+      final cartSub = shopping.watchCartComparison().listen((c) => cart = c);
+      await wait();
+      await shopping.addManual(id, 1);
+      await wait();
+      expect(cart!.lines, hasLength(1));
+      await shopping.setChecked(cart!.lines.single.row.id, true);
+      await wait();
+      expect(cart!.lines.single.row.isChecked, isTrue);
+      await pantrySub.cancel();
+      await cartSub.cancel();
+    });
+
+    test('adding again works after an older row is unticked', () async {
+      final id = await milk();
+      Future<void> add() => db.upsertShoppingEntry(
+        itemId: id,
+        qty: 500,
+        source: ListSource.recipeMissing,
+      );
+      await add();
+      final first = (await rows()).single.id;
+      await shopping.setChecked(first, true);
+      await add();
+      await shopping.setChecked(first, false);
+      await add();
+      expect(await rows(), hasLength(2));
+    });
+
+    test('changing the quantity scales the estimate', () async {
+      final id = await milk();
+      await shopping.addManual(id, 1);
+      final row = (await rows()).single;
+      await shopping.setEstimatedPrice(row.id, 1.5);
+      await shopping.setQty(row.id, 3);
+      expect((await rows()).single.estimatedPrice, closeTo(4.5, 1e-9));
+    });
+
+    test('restock rules apply as soon as they are saved', () async {
+      final id = await milk(auto: false);
+      Future<Item> item() =>
+          (db.select(db.items)..where((i) => i.id.equals(id))).getSingle();
+      await pantry.updateItem((await item()).copyWith(autoRestock: true));
+      expect((await rows()).single.neededQty, 2000);
+      await pantry.updateItem((await item()).copyWith(autoRestock: false));
+      expect(await rows(), isEmpty);
+    });
   });
 
   group('cart comparison & checkout', () {

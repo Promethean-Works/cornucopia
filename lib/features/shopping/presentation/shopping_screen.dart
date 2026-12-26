@@ -490,15 +490,15 @@ class _CartRow extends ConsumerWidget {
         padding: const EdgeInsets.only(right: 20),
         child: const Icon(Icons.delete_outline, color: Colors.white),
       ),
-      onDismissed: (_) async {
+      onDismissed: (_) {
+        // Show the message first: this row leaves the tree once it is removed.
         final row = line.row;
-        await repo.remove(row.id);
-        if (!context.mounted) return;
         showSnack(
           context,
           '${line.item.name} removed',
           undo: () => repo.restore(row),
         );
+        repo.remove(row.id);
       },
       child: InkWell(
         onTap: () => repo.setChecked(line.row.id, !line.row.isChecked),
@@ -634,6 +634,9 @@ class _CartRow extends ConsumerWidget {
       ),
     );
     final v = c.text.trim().isEmpty ? null : parseDecimal(c.text);
-    if (ok == true) await repo.setEstimatedPrice(line.row.id, v);
+    // A cleared field removes the price; unreadable text changes nothing.
+    if (ok == true && (v != null || c.text.trim().isEmpty)) {
+      await repo.setEstimatedPrice(line.row.id, v);
+    }
   }
 }

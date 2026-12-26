@@ -289,7 +289,10 @@ class _ReceiptReviewScreenState extends ConsumerState<ReceiptReviewScreen> {
                                     onPressed: () async {
                                       final d = await showDatePicker(
                                         context: context,
-                                        initialDate: _date,
+                                        initialDate:
+                                            _date.isAfter(DateTime.now())
+                                            ? DateTime.now()
+                                            : _date,
                                         firstDate: DateTime(2000),
                                         lastDate: DateTime.now(),
                                       );
@@ -574,6 +577,9 @@ class _LineEditorState extends State<_LineEditor> {
   );
   late FinanceCategory _category = widget.line.category;
   late BaseUnit _unit = widget.line.unit;
+  String? _qtyError;
+  String? _priceError;
+  String? _nameError;
 
   @override
   void dispose() {
@@ -588,22 +594,25 @@ class _LineEditorState extends State<_LineEditor> {
   void _apply() {
     final qty = parseDecimal(_qty.text);
     final price = parseDecimal(_price.text);
-    if (qty == null || qty <= 0 || price == null || price < 0) return;
-    final l = widget.line;
     final sel = _selected;
+    setState(() {
+      _qtyError = qty == null || qty <= 0 ? 'Enter a number' : null;
+      _priceError = price == null || price < 0 ? 'Enter a price' : null;
+      _nameError = sel == null && _name.text.trim().isEmpty ? 'Required' : null;
+    });
+    if (_qtyError != null || _priceError != null || _nameError != null) return;
+    final l = widget.line;
     if (sel != null) {
       l.item = sel;
       l.unit = sel.baseUnit;
     } else {
-      final name = _name.text.trim();
-      if (name.isEmpty) return;
       l.item = null;
-      l.newName = name;
+      l.newName = _name.text.trim();
       l.unit = _unit;
     }
     l.category = _category;
-    l.qty = qty;
-    l.price = price;
+    l.qty = qty!;
+    l.price = price!;
     Navigator.pop(context, true);
   }
 
@@ -654,7 +663,10 @@ class _LineEditorState extends State<_LineEditor> {
               TextField(
                 controller: _name,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'New item name'),
+                decoration: InputDecoration(
+                  labelText: 'New item name',
+                  errorText: _nameError,
+                ),
               ),
               const SizedBox(height: 12),
               SegmentedButton<BaseUnit>(
@@ -688,6 +700,7 @@ class _LineEditorState extends State<_LineEditor> {
                     ),
                     decoration: InputDecoration(
                       labelText: 'Quantity (${unit.label})',
+                      errorText: _qtyError,
                     ),
                   ),
                 ),
@@ -698,9 +711,10 @@ class _LineEditorState extends State<_LineEditor> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Price',
                       prefixText: '€ ',
+                      errorText: _priceError,
                     ),
                   ),
                 ),

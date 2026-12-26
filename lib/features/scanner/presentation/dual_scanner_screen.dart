@@ -36,6 +36,9 @@ class _DualScannerScreenState extends ConsumerState<DualScannerScreen>
   ScanAction _scanAction = ScanAction.add;
   CameraController? _cameraController;
   bool _cameraInitialized = false;
+  bool _cameraFailed = false;
+  bool _reopenCamera = false;
+  Future<void> _cameraQueue = Future.value();
   CameraLensDirection _cameraLensDirection = CameraLensDirection.back;
   BarcodeScanner? _barcodeScanner;
 
@@ -69,18 +72,20 @@ class _DualScannerScreenState extends ConsumerState<DualScannerScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final CameraController? cameraController = _cameraController;
-
-    // App state changed before we got the chance to initialize.
-    if (cameraController == null || !cameraController.value.isInitialized) {
-      return;
-    }
-
     if (state == AppLifecycleState.inactive) {
+      final controller = _cameraController;
+      if (controller == null || !controller.value.isInitialized) return;
       _stopBarcodeDetection();
-      cameraController.dispose();
+      _cameraController = null;
+      _reopenCamera = true;
       setState(() => _cameraInitialized = false);
-    } else if (state == AppLifecycleState.resumed) {
+      controller.dispose();
+    } else if (state == AppLifecycleState.paused) {
+      // Back from Settings, where camera access may have been granted. A
+      // permission dialog only makes the app inactive, so it cannot loop here.
+      _reopenCamera = true;
+    } else if (state == AppLifecycleState.resumed && _reopenCamera) {
+      _reopenCamera = false;
       _initCameraController();
     }
   }
@@ -88,24 +93,35 @@ class _DualScannerScreenState extends ConsumerState<DualScannerScreen>
   Future<void> _initScanner() async {
     try {
       _barcodeScanner = BarcodeScanner(formats: [BarcodeFormat.all]);
-      await _initCameraController();
     } catch (e) {
       debugPrint('Scanner init failed: $e');
     }
+    await _initCameraController();
   }
 
-  Future<void> _initCameraController() async {
-    if (_cameraController != null) {
-      _isStreaming = false;
-      await _cameraController!.dispose();
-    }
+  /// (Re)opens the camera. Calls run one after another, so two controllers are
+  /// never opened at once.
+  Future<void> _initCameraController() =>
+      _cameraQueue = _cameraQueue.then((_) => _openCamera());
+
+  Future<void> _openCamera() async {
+    if (!mounted) return;
+    final old = _cameraController;
+    _cameraController = null;
+    _isStreaming = false;
+    setState(() {
+      _cameraInitialized = false;
+      _cameraFailed = false;
+    });
+    CameraController? controller;
     try {
+      await old?.dispose();
       final cameras = await availableCameras();
       final camera = cameras.firstWhere(
         (c) => c.lensDirection == _cameraLensDirection,
         orElse: () => cameras.first,
       );
-      _cameraController = CameraController(
+      controller = CameraController(
         camera,
         // A receipt strip fills a fraction of the frame and its print is tiny:
         // use every pixel the sensor offers. Barcodes are fine at 720p, which
@@ -118,13 +134,18 @@ class _DualScannerScreenState extends ConsumerState<DualScannerScreen>
             ? ImageFormatGroup.bgra8888
             : ImageFormatGroup.nv21,
       );
-      await _cameraController!.initialize();
-      if (mounted) {
-        setState(() => _cameraInitialized = true);
-        _startBarcodeDetection();
+      await controller.initialize();
+      if (!mounted) {
+        await controller.dispose();
+        return;
       }
+      _cameraController = controller;
+      setState(() => _cameraInitialized = true);
+      _startBarcodeDetection();
     } catch (e) {
       debugPrint('Camera init failed: $e');
+      await controller?.dispose();
+      if (mounted) setState(() => _cameraFailed = true);
     }
   }
 
@@ -220,6 +241,8 @@ class _DualScannerScreenState extends ConsumerState<DualScannerScreen>
       String? networkError;
       if (item == null) {
         try {
+          // Without this the first lookup ignores the saved region order.
+          await ref.read(openFoodFactsConfigProvider.future);
           product = await ref.read(openFoodFactsServiceProvider).lookup(code);
         } on OffNetworkException catch (e) {
           networkError = e.message;
@@ -335,7 +358,10 @@ class _DualScannerScreenState extends ConsumerState<DualScannerScreen>
         );
         return;
       }
-      await context.push('/scan/review', extra: parsed);
+      // Confirming the review leaves with `go`, so this push never returns:
+      // drop the copies now rather than in the finally block.
+      await PhotoCleanup.deleteTemporary(pickedPaths);
+      if (mounted) await context.push('/scan/review', extra: parsed);
     } catch (e) {
       if (mounted) showSnack(context, 'Could not read the receipt: $e');
     } finally {
@@ -364,22 +390,62 @@ class _DualScannerScreenState extends ConsumerState<DualScannerScreen>
         fit: StackFit.expand,
         children: [
           // Camera preview
-          _cameraInitialized && _cameraController != null
-              ? CameraPreview(_cameraController!)
-              : const Center(
-                  child: CircularProgressIndicator(color: Colors.white70),
+          if (_cameraInitialized && _cameraController != null)
+            // Fill the screen without stretching the picture.
+            ClipRect(
+              child: FittedBox(
+                fit: BoxFit.cover,
+                child: SizedBox(
+                  width:
+                      1000 *
+                      (MediaQuery.orientationOf(context) == Orientation.portrait
+                          ? 1 / _cameraController!.value.aspectRatio
+                          : _cameraController!.value.aspectRatio),
+                  height: 1000,
+                  child: CameraPreview(_cameraController!),
                 ),
+              ),
+            )
+          else if (_cameraFailed)
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'The camera is not available. Allow camera access in '
+                      'your phone settings, or pick receipt photos from the '
+                      'gallery.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white),
+                    ),
+                    TextButton(
+                      onPressed: _initCameraController,
+                      child: const Text('Try again'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            const Center(
+              child: CircularProgressIndicator(color: Colors.white70),
+            ),
 
           // Alignment frame + laser - centered and sized to match preview
-          Center(
-            child: AnimatedBuilder(
-              animation: _laser,
-              builder: (_, _) => CustomPaint(
-                size: Size(frameWidth, frameHeight),
-                painter: _FramePainter(_laser.value),
+          if (!_cameraFailed)
+            Center(
+              child: IgnorePointer(
+                child: AnimatedBuilder(
+                  animation: _laser,
+                  builder: (_, _) => CustomPaint(
+                    size: Size(frameWidth, frameHeight),
+                    painter: _FramePainter(_laser.value),
+                  ),
+                ),
               ),
             ),
-          ),
 
           // Top bar
           Positioned(
@@ -433,7 +499,7 @@ class _DualScannerScreenState extends ConsumerState<DualScannerScreen>
                             : Icons.flash_off,
                         color: Colors.white,
                       ),
-                      onPressed: _cameraController == null
+                      onPressed: !_cameraInitialized
                           ? null
                           : () => _cameraController!.setFlashMode(
                               _cameraController!.value.flashMode ==
@@ -497,30 +563,34 @@ class _DualScannerScreenState extends ConsumerState<DualScannerScreen>
             left: 0,
             right: 0,
             bottom: 0,
-            child: _BottomPanel(
-              mode: _mode,
-              onMode: (m) async {
-                if (_isCapturingReceipt) _cancelReceiptCapture();
-                final resolutionChanges =
-                    (m == ScanMode.receipt) != (_mode == ScanMode.receipt);
-                _stopBarcodeDetection();
-                setState(() {
-                  _mode = m;
-                  if (resolutionChanges) _cameraInitialized = false;
-                });
-                if (resolutionChanges) {
-                  await _initCameraController(); // restarts barcode if needed
-                } else if (m == ScanMode.barcode) {
-                  _startBarcodeDetection();
-                }
-              },
-              isCapturingReceipt: _isCapturingReceipt,
-              capturedCount: _capturedImages.length,
-              onShutter: () => _captureReceiptPhoto(),
-              onStartCapture: _startReceiptCapture,
-              onFinishCapture: _finishReceiptCapture,
-              onCancelCapture: _cancelReceiptCapture,
-              onGallery: _captureReceiptFromGallery,
+            // Nothing to press while a receipt is being read.
+            child: IgnorePointer(
+              ignoring: _busy,
+              child: _BottomPanel(
+                mode: _mode,
+                onMode: (m) async {
+                  if (_isCapturingReceipt) _cancelReceiptCapture();
+                  final resolutionChanges =
+                      (m == ScanMode.receipt) != (_mode == ScanMode.receipt);
+                  _stopBarcodeDetection();
+                  setState(() {
+                    _mode = m;
+                    if (resolutionChanges) _cameraInitialized = false;
+                  });
+                  if (resolutionChanges) {
+                    await _initCameraController(); // restarts barcode if needed
+                  } else if (m == ScanMode.barcode) {
+                    _startBarcodeDetection();
+                  }
+                },
+                isCapturingReceipt: _isCapturingReceipt,
+                capturedCount: _capturedImages.length,
+                onShutter: () => _captureReceiptPhoto(),
+                onStartCapture: _startReceiptCapture,
+                onFinishCapture: _finishReceiptCapture,
+                onCancelCapture: _cancelReceiptCapture,
+                onGallery: _captureReceiptFromGallery,
+              ),
             ),
           ),
         ],
@@ -610,8 +680,10 @@ class _BottomPanel extends StatelessWidget {
             style: TextStyle(color: Colors.white, fontSize: 16),
           ),
           const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 12,
+            runSpacing: 12,
             children: [
               FilledButton.icon(
                 onPressed: onStartCapture,
@@ -622,7 +694,6 @@ class _BottomPanel extends StatelessWidget {
                   foregroundColor: Colors.white,
                 ),
               ),
-              const SizedBox(width: 12),
               OutlinedButton.icon(
                 onPressed: onGallery,
                 icon: const Icon(Icons.photo_library),

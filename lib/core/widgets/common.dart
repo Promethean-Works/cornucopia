@@ -216,11 +216,17 @@ class EmptyState extends StatelessWidget {
 void showSnack(BuildContext context, String message, {VoidCallback? undo}) {
   final m = ScaffoldMessenger.of(context);
   m.hideCurrentSnackBar();
-  m.showSnackBar(SnackBar(
-    content: Text(message),
-    behavior: SnackBarBehavior.floating,
-    action: undo == null ? null : SnackBarAction(label: 'Undo', onPressed: undo),
-  ));
+  m.showSnackBar(
+    SnackBar(
+      content: Text(message),
+      behavior: SnackBarBehavior.floating,
+      action: undo == null
+          ? null
+          : SnackBarAction(label: 'Undo', onPressed: undo),
+      // Snack bars with an action otherwise stay until tapped.
+      persist: false,
+    ),
+  );
 }
 
 /// Standard "tap to pick a date" field used in forms.
