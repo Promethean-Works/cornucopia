@@ -16,7 +16,16 @@ class SampleDataService {
     return (row.read(n) ?? 0) > 0;
   }
 
-  Future<void> load() => _db.transaction(() async {
+  static const _firstRecipe = 'Creamy Mushroom Risotto';
+
+  /// Returns false, changing nothing, when the demo data is already there.
+  Future<bool> load() => _db.transaction(() async {
+    final loaded =
+        await (_db.select(_db.recipes)
+              ..where((r) => r.title.equals(_firstRecipe))
+              ..limit(1))
+            .getSingleOrNull();
+    if (loaded != null) return false;
     final stores = {for (final s in await _db.allSupermarkets()) s.slug: s.id};
     final now = DateTime.now();
 
@@ -152,7 +161,7 @@ class SampleDataService {
         .into(_db.recipes)
         .insert(
           RecipesCompanion.insert(
-            title: 'Creamy Mushroom Risotto',
+            title: _firstRecipe,
             prepMinutes: 25,
             servings: 2,
             instructionsJson: jsonEncode([
@@ -205,5 +214,6 @@ class SampleDataService {
             ),
           );
     }
+    return true;
   });
 }

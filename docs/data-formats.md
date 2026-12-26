@@ -74,4 +74,5 @@ which produces a consistent copy without write-ahead-log files. **Restore from b
 file, then **replaces all current data**. A valid backup is an SQLite file with Cornucopia's tables and a
 schema version. Backups from older app versions are upgraded when opened; a backup from a newer version is
 refused (there is no downgrade path), with a message asking the user to update the app first. Backups are
-ordinary SQLite files, so you can open them with any SQLite tool.
+ordinary SQLite files, so you can open them with any SQLite tool. Recipe photos are files beside the
+database and are **not** part of a backup.

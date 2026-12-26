@@ -45,6 +45,8 @@ class _OnlineRecipesTabState extends ConsumerState<OnlineRecipesTab> {
   @override
   Widget build(BuildContext context) {
     final apiKey = ref.watch(tinyPlatesApiKeyProvider);
+    // Watched so it is loaded by the first submit, not started by it.
+    ref.watch(tinyPlatesRepositoryProvider);
     if (apiKey.isLoading) {
       return const Center(child: CircularProgressIndicator());
     }

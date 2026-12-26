@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/utils/format.dart';
 import 'ledger_repository.dart';
 
 /// Builds and shares the `v1` Personal Finance JSON ledger payload.
@@ -35,7 +36,7 @@ class FinanceExportService {
         'merchant_name': log.storeName,
         'occurred_at': log.purchasedAt.toUtc().toIso8601String(),
         'currency': log.currency,
-        'total_amount': log.totalAmount,
+        'total_amount': roundToCents(log.totalAmount),
         'category_splits': [
           for (final e in splits.entries)
             {'finance_category': e.key.value, 'amount': e.value},

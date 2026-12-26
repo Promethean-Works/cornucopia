@@ -85,7 +85,7 @@ plugin, replace the bundle with the matching release.
 
 * **Finance export** – `v1` JSON (`source_app: "cornucopia"`) with per-category splits that always sum to the receipt total.
 * **Price packs** – shareable JSON of normalised unit prices; imports are idempotent.
-* **Backup** – full SQLite copy via the share sheet; restore replaces all data.
+* **Backup** – SQLite copy via the share sheet (without recipe photos); restore replaces all data.
 
 Formats are specified in [docs/data-formats.md](docs/data-formats.md).
 

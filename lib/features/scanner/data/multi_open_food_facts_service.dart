@@ -36,14 +36,23 @@ class MultiOpenFoodFactsService {
       );
     }
 
-    // Query each region in priority order
+    // Query each region in priority order. A region that answers badly is
+    // skipped; if none has the product, say the lookup failed, not that the
+    // barcode is unknown.
+    OffNetworkException? failure;
     for (final domain in _config.domains) {
-      final product = await _lookupFromDomain(barcode, domain);
-      if (product != null) {
-        return product;
+      try {
+        final product = await _lookupFromDomain(barcode, domain);
+        if (product != null) return product;
+      } on OffNetworkException catch (e) {
+        failure = e;
+      } on FormatException {
+        failure = const OffNetworkException(
+          'Open Food Facts sent an unreadable answer.',
+        );
       }
     }
-
+    if (failure != null) throw failure;
     return null;
   }
 
@@ -62,11 +71,11 @@ class MultiOpenFoodFactsService {
           )
           .timeout(const Duration(seconds: 12));
     } catch (e) {
-      return null;
+      throw const OffNetworkException('Could not reach Open Food Facts.');
     }
     if (res.statusCode == 404) return null;
     if (res.statusCode != 200) {
-      return null;
+      throw OffNetworkException('Open Food Facts returned ${res.statusCode}.');
     }
     final body = jsonDecode(res.body) as Map<String, dynamic>;
     if (body['status'] != 1 || body['product'] is! Map) return null;

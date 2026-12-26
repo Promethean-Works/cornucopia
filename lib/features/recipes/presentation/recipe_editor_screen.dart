@@ -70,10 +70,20 @@ class _RecipeEditorScreenState extends ConsumerState<RecipeEditorScreen> {
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
+    // One entry per item: two rows of the same one would each be checked
+    // against the whole stock.
+    final quantities = <int, double>{};
+    for (final r in _rows) {
+      if (r.item == null) continue;
+      final qty = parseDecimal(r.qty.text) ?? 0;
+      if (qty <= 0) {
+        showSnack(context, 'Enter a quantity for ${r.item!.name}.');
+        return;
+      }
+      quantities[r.item!.id] = (quantities[r.item!.id] ?? 0) + qty;
+    }
     final ingredients = [
-      for (final r in _rows)
-        if (r.item != null && (parseDecimal(r.qty.text) ?? 0) > 0)
-          RecipeDraftIngredient(r.item!.id, parseDecimal(r.qty.text)!),
+      for (final e in quantities.entries) RecipeDraftIngredient(e.key, e.value),
     ];
     if (ingredients.isEmpty) {
       showSnack(context, 'Add at least one ingredient with a quantity.');

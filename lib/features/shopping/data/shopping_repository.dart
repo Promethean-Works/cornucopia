@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/utils/format.dart';
 import '../domain/shopping_models.dart';
 
 class ShoppingRepository {
@@ -161,10 +162,25 @@ class ShoppingRepository {
     _db.shoppingListItems,
   )..where((s) => s.archivedAt.isNotNull())).go();
 
-  Future<void> setQty(int id, double qty) =>
-      (_db.update(_db.shoppingListItems)..where((s) => s.id.equals(id))).write(
-        ShoppingListItemsCompanion(neededQty: Value(qty)),
-      );
+  /// Changes the quantity; the estimate is for the whole row, so it scales.
+  Future<void> setQty(int id, double qty) => _db.transaction(() async {
+    final row = await (_db.select(
+      _db.shoppingListItems,
+    )..where((s) => s.id.equals(id))).getSingle();
+    final price = row.estimatedPrice;
+    await (_db.update(
+      _db.shoppingListItems,
+    )..where((s) => s.id.equals(id))).write(
+      ShoppingListItemsCompanion(
+        neededQty: Value(qty),
+        estimatedPrice: Value(
+          price == null || row.neededQty <= 0
+              ? price
+              : price * qty / row.neededQty,
+        ),
+      ),
+    );
+  });
 
   /// Re-inserts a removed row (undo), keeping its original id.
   Future<void> restore(ShoppingListItem row) =>
@@ -183,8 +199,9 @@ class ShoppingRepository {
     DateTime? purchasedAt,
     double? totalOverride,
   }) => _db.transaction(() async {
-    final total =
-        totalOverride ?? lines.fold<double>(0, (s, l) => s + l.pricePaid);
+    final total = roundToCents(
+      totalOverride ?? lines.fold<double>(0, (s, l) => s + l.pricePaid),
+    );
     final logId = await _db
         .into(_db.purchaseLogs)
         .insert(

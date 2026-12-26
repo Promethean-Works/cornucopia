@@ -51,6 +51,18 @@ int daysUntil(DateTime d, [DateTime? now]) {
   ).difference(DateTime.utc(n.year, n.month, n.day)).inDays;
 }
 
+/// Drops the floating-point residue of added prices (3.3000000000000003).
+double roundToCents(double v) => (v * 100).roundToDouble() / 100;
+
+/// "Expired", "Expires today", "Expires tomorrow" or "5d left".
+String expiryLabel(int daysLeft) => daysLeft < 0
+    ? 'Expired'
+    : daysLeft == 0
+    ? 'Expires today'
+    : daysLeft == 1
+    ? 'Expires tomorrow'
+    : '${daysLeft}d left';
+
 /// Parses user-typed decimals, accepting both `,` and `.`.
 double? parseDecimal(String? s) {
   if (s == null) return null;

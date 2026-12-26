@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 
 import '../../../core/theme/cornucopia_theme.dart';
 
@@ -10,9 +11,21 @@ class RecipeImage extends StatelessWidget {
   final String? path;
   final double height;
 
+  /// Set in `main()`; where picked photos are copied to (`recipe_images/`).
+  static String? documentsDir;
+
+  /// The stored path is absolute, and iOS moves the app's container on update,
+  /// so a missing file is looked for by name in the current one.
+  static File? resolve(String? path) {
+    if (path == null) return null;
+    final stored = File(path);
+    if (stored.existsSync() || documentsDir == null) return stored;
+    return File(p.join(documentsDir!, 'recipe_images', p.basename(path)));
+  }
+
   @override
   Widget build(BuildContext context) {
-    final file = path == null ? null : File(path!);
+    final file = resolve(path);
     if (file != null && file.existsSync()) {
       return Image.file(
         file,

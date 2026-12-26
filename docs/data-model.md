@@ -52,8 +52,8 @@ an alcoholic tag; you can change the category when adding the item.
 
 **FIFO.** Consuming `qty` of an item walks its batches ordered by expiry date (oldest first), reducing
 `remaining_qty` until the quantity is met. It returns the amount actually consumed, which is less than `qty`
-if the pantry runs out. After consuming, an item below its minimum with *auto-restock* on gets a shopping
-entry.
+if the pantry runs out. After consuming, after adding a new item, and when an item's restock rules change, an
+item below its minimum with *auto-restock* on gets a shopping entry.
 
 **Recipe match.** A recipe's match percentage is the share of its ingredients for which the available
 quantity covers the required quantity, rounded to a whole percent. Recipes sort by match descending, then

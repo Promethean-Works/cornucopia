@@ -215,6 +215,10 @@ final monthlySpendingProvider = StreamProvider<MonthlySpending>((ref) {
   return ref.watch(ledgerRepositoryProvider).watchMonth(month);
 });
 
+final hasUnexportedProvider = StreamProvider<bool>(
+  (ref) => ref.watch(ledgerRepositoryProvider).watchHasUnexported(),
+);
+
 final recentLedgerProvider = StreamProvider<List<LedgerEntry>>(
   (ref) => ref.watch(ledgerRepositoryProvider).watchRecent(),
 );

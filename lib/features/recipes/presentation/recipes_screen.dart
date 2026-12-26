@@ -89,7 +89,12 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                 ),
               ],
               selected: {_online},
-              onSelectionChanged: (s) => setState(() => _online = s.first),
+              // The search box is rebuilt empty, so drop its filter too.
+              onSelectionChanged: (s) => setState(() {
+                _online = s.first;
+                _searching = false;
+                _query = '';
+              }),
             ),
           ),
           if (_online) const Expanded(child: OnlineRecipesTab()),

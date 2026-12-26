@@ -111,6 +111,7 @@ class _ItemFormSheetState extends ConsumerState<ItemFormSheet> {
           expiresAt: _expires,
         );
       }
+      await repo.syncAutoRestock(id);
       if (mounted) Navigator.pop(context, id);
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -151,6 +152,7 @@ class _ItemFormSheetState extends ConsumerState<ItemFormSheet> {
                 children: [
                   Expanded(
                     child: DropdownButtonFormField<String>(
+                      initialValue: _section,
                       isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Section'),
                       items: [
