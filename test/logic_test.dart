@@ -342,6 +342,22 @@ void main() {
     },
   );
 
+  test('a failing region does not stop the others being tried', () async {
+    var calls = 0;
+    final off = MultiOpenFoodFactsService(
+      db,
+      OpenFoodFactsConfig.defaultConfig,
+      client: MockClient((_) async {
+        if (++calls == 1) throw http.ClientException('timed out');
+        return http.Response(
+          '{"status": 1, "product": {"product_name": "Oat Drink"}}',
+          200,
+        );
+      }),
+    );
+    expect((await off.lookup('5601234567890'))?.name, 'Oat Drink');
+  });
+
   test('a date in the future is not taken as the purchase date', () {
     final parsed = ReceiptParser(
       supermarkets: const [],
